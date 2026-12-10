@@ -1,0 +1,206 @@
+import {
+  MISSING_EVIDENCE_PLACEHOLDER,
+  type AnalyzedBrief,
+  type ChecklistItem,
+  type Finding,
+  type ManualVerificationItem,
+  type RankedQuestion,
+  type SourceType,
+  type UpcomingQuestion,
+} from "../../../shared/schema.js";
+
+export interface MilestonePlanItem {
+  id: string;
+  phase: string;
+  deliverables: string;
+  estimate: string;
+  origin: "user";
+}
+
+export interface ExclusionItem {
+  id: string;
+  label: string;
+  rationale: string;
+  origin: "user";
+}
+
+export interface EditableBriefState {
+  projectTitle: string;
+  titleEditedByUser: boolean;
+  summary: string;
+  summaryEditedByUser: boolean;
+  sourceType: SourceType;
+  findings: Finding[];
+  checklist: ChecklistItem[];
+  questions: RankedQuestion[];
+  upcomingQuestions: UpcomingQuestion[];
+  manualVerifications: ManualVerificationItem[];
+  milestones: MilestonePlanItem[];
+  exclusions: ExclusionItem[];
+}
+
+export function formatQuestionsForCopy(
+  questions: RankedQuestion[],
+  upcomingQuestions: UpcomingQuestion[] = []
+): string {
+  if (questions.length === 0 && upcomingQuestions.length === 0) {
+    return "No open questions.";
+  }
+  const lines: string[] = [];
+
+  if (questions.length > 0) {
+    lines.push("Required Questions to Ask Now (ordered by priority):", "");
+    for (let idx = 0; idx < questions.length; idx++) {
+      const q = questions[idx]!;
+      const originTag = q.origin === "user" ? " [Added/edited by team]" : "";
+      lines.push(
+        `${idx + 1}. [${q.blockerLevel.toUpperCase()}] ${q.question}${originTag}`
+      );
+    }
+  }
+
+  if (upcomingQuestions.length > 0) {
+    if (lines.length > 0) lines.push("");
+    lines.push("Upcoming / Next-Stage Questions:", "");
+    for (let idx = 0; idx < upcomingQuestions.length; idx++) {
+      const uq = upcomingQuestions[idx]!;
+      const originTag = uq.origin === "user" ? " [Added/edited by team]" : "";
+      lines.push(
+        `${idx + 1}. [${uq.phase}] ${uq.question} (${uq.triggerCondition})${originTag}`
+      );
+    }
+  }
+
+  return lines.join("\n");
+}
+
+export function formatBriefAsMarkdown(
+  brief: EditableBriefState,
+  meta: Pick<AnalyzedBrief, "provider">
+): string {
+  const confirmed = brief.findings.filter((f) => f.status === "CONFIRMED");
+  const unclear = brief.findings.filter((f) => f.status === "UNCLEAR");
+  const missing = brief.findings.filter((f) => f.status === "MISSING");
+
+  const lines: string[] = [
+    `# ${brief.projectTitle}${brief.titleEditedByUser ? " *(User-edited)*" : ""}`,
+    "",
+    "> **DRAFT — REQUIRES MANUAL REVIEW**",
+    `> Source: ${brief.sourceType === "audio" ? "Transcribed Call / Audio" : "Pasted Client Request"} · Provider: ${meta.provider.name}. Client remains the authority on unresolved decisions.`,
+    "",
+    "## Summary",
+    `${brief.summary}${brief.summaryEditedByUser ? " *(User-edited)*" : ""}`,
+    "",
+    "## Confirmed Deliverables Checklist",
+  ];
+
+  const clientChecklist = brief.checklist.filter((c) => c.origin === "extracted");
+  const userChecklist = brief.checklist.filter((c) => c.origin === "user");
+
+  if (clientChecklist.length === 0) {
+    lines.push("- No client-confirmed deliverables.");
+  } else {
+    for (const item of clientChecklist) {
+      const box = item.completed ? "[x]" : "[ ]";
+      lines.push(
+        `- ${box} ${item.title} *(Confirmed evidence: ${item.findingIds.join(", ")})*`
+      );
+    }
+  }
+
+  if (userChecklist.length > 0) {
+    lines.push("", "### User-Added / Edited Checklist Items (Not Client-Confirmed)");
+    for (const item of userChecklist) {
+      const box = item.completed ? "[x]" : "[ ]";
+      lines.push(`- ${box} ${item.title} *(User-added/edited — confirm with client)*`);
+    }
+  }
+
+  lines.push("", "## Evidence Findings");
+
+  const renderGroup = (title: string, items: Finding[]) => {
+    lines.push("", `### ${title} (${items.length})`);
+    if (items.length === 0) {
+      lines.push("- None");
+      return;
+    }
+    for (const f of items) {
+      const originLabel =
+        f.origin === "user" ? " [User-added/edited — NOT client-confirmed]" : "";
+      const reviewLabel = f.flaggedForReview ? " [NEEDS REVIEW]" : "";
+      const evidence =
+        f.status === "MISSING"
+          ? MISSING_EVIDENCE_PLACEHOLDER
+          : f.quotes.length > 0
+            ? f.quotes.map((q) => `"${q}"`).join(", ")
+            : "No verified quote";
+      lines.push(
+        `- **${f.id.toUpperCase()} · ${f.category}**${originLabel}${reviewLabel}: ${f.explanation}`
+      );
+      lines.push(`  - Evidence: ${evidence}`);
+      if (f.question) {
+        lines.push(`  - Question: ${f.question}`);
+      }
+    }
+  };
+
+  renderGroup("CONFIRMED", confirmed);
+  renderGroup("UNCLEAR", unclear);
+  renderGroup("MISSING", missing);
+
+  lines.push("", "## Required Questions to Ask Client");
+  if (brief.questions.length === 0) {
+    lines.push("- None");
+  } else {
+    for (let i = 0; i < brief.questions.length; i++) {
+      const q = brief.questions[i]!;
+      const userTag = q.origin === "user" ? " *(User-added/edited)*" : "";
+      lines.push(
+        `${i + 1}. **[${q.blockerLevel.toUpperCase()}]** ${q.question}${userTag} — *${q.rationale}*`
+      );
+    }
+  }
+
+  lines.push("", "## Upcoming / Next-Stage Questions");
+  if (brief.upcomingQuestions.length === 0) {
+    lines.push("- None");
+  } else {
+    for (let i = 0; i < brief.upcomingQuestions.length; i++) {
+      const uq = brief.upcomingQuestions[i]!;
+      const userTag = uq.origin === "user" ? " *(User-added/edited)*" : "";
+      lines.push(
+        `${i + 1}. **[${uq.phase}]** ${uq.question}${userTag} — *When: ${uq.triggerCondition}*`
+      );
+    }
+  }
+
+  lines.push("", "## Manual Verifications & Internal Actions");
+  if (brief.manualVerifications.length === 0) {
+    lines.push("- None");
+  } else {
+    for (const mv of brief.manualVerifications) {
+      const box = mv.completed ? "[x]" : "[ ]";
+      const userTag =
+        mv.origin === "user" ? " *(User-added/edited — internal)*" : "";
+      lines.push(
+        `- ${box} **[${mv.kind.toUpperCase()}]** ${mv.title}${userTag} — *${mv.rationale}*`
+      );
+    }
+  }
+
+  if (brief.milestones.length > 0) {
+    lines.push("", "## Proposed Milestones & Effort Plan *(User-planned — NOT client-approved)*");
+    for (const m of brief.milestones) {
+      lines.push(`- **${m.phase}** (${m.estimate}): ${m.deliverables}`);
+    }
+  }
+
+  if (brief.exclusions.length > 0) {
+    lines.push("", "## Explicit Out-of-Scope Exclusions *(User-added — confirm with client)*");
+    for (const ex of brief.exclusions) {
+      lines.push(`- **Excluded:** ${ex.label} — *${ex.rationale}*`);
+    }
+  }
+
+  return lines.join("\n");
+}
