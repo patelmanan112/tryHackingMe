@@ -1,0 +1,281 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import multer from "multer";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  MAX_AUDIO_BYTES_DEFAULT,
+  MAX_REQUEST_CHARS_DEFAULT,
+  createAnalyzeInputSchema,
+} from "../shared/schema.js";
+import { MockLlmAdapter, createLlmAdapter } from "./adapters/index.js";
+import {
+  type LlmAdapter,
+  ProviderConfigurationError,
+  ProviderUpstreamError,
+} from "./adapters/types.js";
+import { createRateLimiter } from "./middleware/rateLimiter.js";
+import {
+  MalformedModelOutputError,
+  analyzeAudioRequest,
+  analyzeClientRequest,
+} from "./services/analyzeService.js";
+
+export interface AppConfig {
+  adapter?: LlmAdapter;
+  fallbackAdapter?: LlmAdapter | null;
+  maxRequestChars?: number;
+  maxAudioBytes?: number;
+  jsonBodyLimit?: string;
+  rateLimitWindowMs?: number;
+  rateLimitMax?: number;
+  serveStatic?: boolean;
+}
+
+function isAllowedAudioMime(mime: string): boolean {
+  const base = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return (
+    base.startsWith("audio/") ||
+    base === "video/webm" ||
+    base === "application/ogg"
+  );
+}
+
+export function createApp(config: AppConfig = {}) {
+  const app = express();
+  app.disable("x-powered-by");
+
+  const adapter = config.adapter ?? createLlmAdapter();
+  const fallbackAdapter =
+    config.fallbackAdapter !== undefined
+      ? config.fallbackAdapter ?? undefined
+      : adapter.info.isExternal
+        ? new MockLlmAdapter()
+        : undefined;
+  const maxRequestChars =
+    config.maxRequestChars ??
+    (Number(process.env.MAX_REQUEST_CHARS) || MAX_REQUEST_CHARS_DEFAULT);
+  const maxAudioBytes = config.maxAudioBytes ?? MAX_AUDIO_BYTES_DEFAULT;
+  const inputSchema = createAnalyzeInputSchema(maxRequestChars);
+  const jsonBodyLimit = config.jsonBodyLimit ?? "32kb";
+
+  const rateLimitWindowMs =
+    config.rateLimitWindowMs ??
+    (Number(process.env.RATE_LIMIT_WINDOW_MS) || 60_000);
+  const rateLimitMax =
+    config.rateLimitMax ?? (Number(process.env.RATE_LIMIT_MAX) || 20);
+
+  // In-memory multer upload for audio files/recordings (never written to disk)
+  const audioUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: maxAudioBytes,
+      files: 1,
+    },
+    fileFilter: (_req, file, cb) => {
+      if (isAllowedAudioMime(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(
+          new Error(
+            `Unsupported audio type "${file.mimetype}". Upload an audio file (mp3, wav, webm, m4a, ogg).`
+          )
+        );
+      }
+    },
+  }).single("audio");
+
+  // Basic security headers on every response
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+
+  app.use(express.json({ limit: jsonBodyLimit }));
+
+  // Handle oversized or invalid JSON payloads without logging body text
+  app.use(
+    (
+      err: Error & { type?: string; status?: number },
+      _req: Request,
+      res: Response,
+      next: NextFunction
+    ) => {
+      if (err.type === "entity.too.large" || err.status === 413) {
+        res.status(413).json({
+          error: `Request payload exceeds maximum allowed size (${jsonBodyLimit}).`,
+          code: "PAYLOAD_TOO_LARGE",
+        });
+        return;
+      }
+      if (err instanceof SyntaxError && "body" in err) {
+        res.status(400).json({
+          error: "Invalid JSON request body.",
+          code: "INVALID_JSON",
+        });
+        return;
+      }
+      next(err);
+    }
+  );
+
+  const analyzeRateLimiter = createRateLimiter({
+    windowMs: rateLimitWindowMs,
+    maxRequests: rateLimitMax,
+  });
+
+  function maybeParseAudioMultipart(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    if (!req.is("multipart/form-data")) {
+      next();
+      return;
+    }
+
+    audioUpload(req, res, (err: unknown) => {
+      if (!err) {
+        next();
+        return;
+      }
+      if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+        const maxMb = Math.round((maxAudioBytes / (1024 * 1024)) * 10) / 10;
+        res.status(413).json({
+          error: `Audio file exceeds the ${maxMb} MB limit.`,
+          code: "AUDIO_TOO_LARGE",
+        });
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : "Invalid audio upload.";
+      res.status(400).json({
+        error: message,
+        code: "INVALID_AUDIO_UPLOAD",
+      });
+    });
+  }
+
+  // Single backend API endpoint: POST /api/analyze (accepts JSON text OR multipart audio)
+  app.post(
+    "/api/analyze",
+    analyzeRateLimiter,
+    maybeParseAudioMultipart,
+    async (req: Request, res: Response) => {
+      try {
+        if (req.is("multipart/form-data")) {
+          const file = req.file;
+          if (!file || file.buffer.byteLength === 0) {
+            res.status(400).json({
+              error: "Please record or upload a non-empty audio file.",
+              code: "INVALID_AUDIO_UPLOAD",
+            });
+            return;
+          }
+
+          const fallbackTranscript =
+            typeof req.body?.fallbackTranscript === "string"
+              ? req.body.fallbackTranscript
+              : undefined;
+
+          // Privacy rule: never log audio bytes or transcribed text
+          const result = await analyzeAudioRequest(
+            file.buffer,
+            file.mimetype,
+            adapter,
+            {
+              fileName: file.originalname,
+              fallbackTranscript,
+              maxTranscriptChars: maxRequestChars,
+              fallbackAdapter: undefined,
+            }
+          );
+          res.status(200).json(result);
+          return;
+        }
+
+        const parsed = inputSchema.safeParse(req.body);
+        if (!parsed.success) {
+          const message =
+            parsed.error.issues[0]?.message ?? "Invalid analysis request.";
+          res.status(400).json({
+            error: message,
+            code: "INVALID_INPUT",
+          });
+          return;
+        }
+
+        // Privacy rule: never log req.body.text or client wording
+        const result = await analyzeClientRequest(parsed.data.text, adapter, {
+          sourceType: "text",
+          fallbackAdapter: undefined,
+        });
+        res.status(200).json(result);
+      } catch (error) {
+        if (error instanceof MalformedModelOutputError) {
+          console.error(
+            `[analyze] code=${error.code} attempts=${error.attempts}`
+          );
+          res.status(502).json({
+            error: error.message,
+            code: error.code,
+            details: error.validationSummary,
+          });
+          return;
+        }
+        if (error instanceof ProviderConfigurationError) {
+          console.error("[analyze] code=PROVIDER_CONFIG_ERROR");
+          res.status(503).json({
+            error: error.message,
+            code: "PROVIDER_NOT_CONFIGURED",
+          });
+          return;
+        }
+        if (error instanceof ProviderUpstreamError) {
+          console.error("[analyze] code=PROVIDER_UPSTREAM_ERROR");
+          res.status(error.statusCode).json({
+            error: error.message,
+            code: "PROVIDER_ERROR",
+          });
+          return;
+        }
+
+        console.error("[analyze] code=INTERNAL_ERROR");
+        res.status(500).json({
+          error: "Unexpected error while analyzing the request.",
+          code: "INTERNAL_ERROR",
+        });
+      }
+    }
+  );
+
+  // Serve built frontend in production when present
+  const shouldServeStatic =
+    config.serveStatic ?? process.env.NODE_ENV === "production";
+  if (shouldServeStatic) {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const distDir = path.resolve(__dirname, "..", "client", "dist");
+    const indexPath = path.join(distDir, "index.html");
+
+    if (fs.existsSync(indexPath)) {
+      app.use(express.static(distDir));
+      app.get("*", (_req: Request, res: Response) => {
+        const html = fs.readFileSync(indexPath, "utf8");
+        const serialized = JSON.stringify(adapter.info).replace(
+          /</g,
+          "\\u003c"
+        );
+        const injected = html.replace(
+          "</head>",
+          `<script>window.__BRIEFREADY_PROVIDER__=${serialized};</script></head>`
+        );
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.send(injected);
+      });
+    }
+  }
+
+  return app;
+}
