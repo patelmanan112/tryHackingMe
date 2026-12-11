@@ -181,7 +181,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
             },
           ],
           generationConfig: {
-            temperature: 0.25,
+            temperature: 0.2,
             maxOutputTokens: 4096,
             responseMimeType: "application/json",
           },
