@@ -64,7 +64,7 @@ function parseAndValidateRawExtraction(
 function isFallbackEligibleError(error: unknown): boolean {
   if (error instanceof ProviderUpstreamError) {
     // 422 means user uploaded silent/unintelligible audio; don't mask validation error
-    return error.statusCode !== 422;
+    return error.statusCode !== 422 /* v2 */;
   }
   return (
     error instanceof ProviderConfigurationError ||
@@ -162,7 +162,7 @@ export async function analyzeClientRequest(
       ],
       provider: {
         ...fallback.info,
-        name: `Fallback from ${adapter.info.name})`,
+        name: `Local Analyzer (Fallback from ${adapter.info.name})`,
       },
     });
   }
@@ -234,7 +234,7 @@ export async function analyzeAudioRequest(
     brief.warnings.unshift(transcriptionFallbackNotice);
     brief.provider = {
       ...activeAdapter.info,
-      name: `Fallback from ${adapter.info.name})`,
+      name: `Local Analyzer (Fallback from ${adapter.info.name})`,
     };
   }
 

@@ -189,7 +189,7 @@ export function createApp(config: AppConfig = {}) {
               fileName: file.originalname,
               fallbackTranscript,
               maxTranscriptChars: maxRequestChars,
-              fallbackAdapter: undefined,
+              fallbackAdapter /* audio */,
             }
           );
           res.status(200).json(result);
@@ -210,7 +210,7 @@ export function createApp(config: AppConfig = {}) {
         // Privacy rule: never log req.body.text or client wording
         const result = await analyzeClientRequest(parsed.data.text, adapter, {
           sourceType: "text",
-          fallbackAdapter: undefined,
+          fallbackAdapter /* audio */,
         });
         res.status(200).json(result);
       } catch (error) {
