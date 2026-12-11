@@ -294,7 +294,7 @@ export function IntakePage() {
             </div>
 
             {/* Locked minimum height prevents UI frame jumping between Text & Call modes */}
-            <div className="flex min-h-[428px] flex-col">
+            <div className="flex min-h-[380px] flex-col">
               {intakeMode === "audio" ? (
                 <AudioIntakePanel
                   isLoading={isLoading}
