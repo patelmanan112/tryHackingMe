@@ -85,3 +85,5 @@ QUESTION CRAFT — CONCISE & JUDGE-WORTHY:
   3. Pin VAGUE WORDS directly to their quote.
   4. Identify OWNERSHIP & THIRD-PARTY BLOCKERS.`;
 
+
+// Preparing concise blocker ranking guidelines
