@@ -28,10 +28,10 @@ export class GeminiLlmAdapter implements LlmAdapter {
 
   constructor(
     apiKey = process.env.GEMINI_API_KEY ?? "",
-    model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash"
+    model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite"
   ) {
     this.apiKey = apiKey.trim();
-    this.model = model.trim() || "gemini-2.5-flash";
+    this.model = model.trim() || "gemini-3.5-flash-lite";
   }
 
   async transcribeAudio(
@@ -181,7 +181,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
             },
           ],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0.25,
             maxOutputTokens: 4096,
             responseMimeType: "application/json",
           },
