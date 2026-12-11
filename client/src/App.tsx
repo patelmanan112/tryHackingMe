@@ -1,0 +1,52 @@
+import { MotionConfig, motion } from "framer-motion";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { AppHeader } from "./components/AppHeader.js";
+import { BriefSessionProvider } from "./context/BriefSessionContext.js";
+import { HistoryPage } from "./pages/HistoryPage.js";
+import { IntakePage } from "./pages/IntakePage.js";
+import { ProjectBriefPage } from "./pages/ProjectBriefPage.js";
+
+function AnimatedRoutes() {
+  const location = useLocation();
+
+  return (
+    <motion.div
+      key={location.pathname}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <Routes location={location}>
+        <Route path="/" element={<IntakePage />} />
+        <Route path="/project/:projectId" element={<ProjectBriefPage />} />
+        <Route path="/history" element={<HistoryPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </motion.div>
+  );
+}
+
+export function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <BriefSessionProvider>
+          <div className="min-h-screen">
+            <AppHeader />
+            <main className="mx-auto max-w-[1440px] px-6 py-8 sm:px-8">
+              <AnimatedRoutes />
+            </main>
+          </div>
+        </BriefSessionProvider>
+      </BrowserRouter>
+    </MotionConfig>
+  );
+}
+
+export default App;
