@@ -263,7 +263,7 @@ export const AnalyzedBriefSchema = z
 export type AnalyzedBrief = z.infer<typeof AnalyzedBriefSchema>;
 
 export const MAX_REQUEST_CHARS_DEFAULT = 10000;
-export const MAX_AUDIO_BYTES_DEFAULT = 5 * 1024 * 1024; // 10 MB
+export const MAX_AUDIO_BYTES_DEFAULT = 10 * 1024 * 1024; // 10 MB
 
 export function createAnalyzeInputSchema(maxChars = MAX_REQUEST_CHARS_DEFAULT) {
   return z.object({
