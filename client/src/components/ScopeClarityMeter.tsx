@@ -22,6 +22,18 @@ export function ScopeClarityMeter({
   const missingPct = Math.max(0, 100 - confirmedPct - unclearPct);
 
   const needsClarification = missing > 0 || unclear > 0;
+  const isGemini = provider.id === "gemini";
+  const isLocal = provider.id === "mock";
+
+  const sourceLabel = isGemini
+    ? "This response is Gemini-based"
+    : isLocal
+      ? "Response by local server (not Gemini)"
+      : `Response is ${provider.name}-based`;
+
+  const sourceBadgeClass = isGemini
+    ? "border-[#1D4ED8]/25 bg-[#EFF6FF] text-[#1D4ED8]"
+    : "border-[#1F1B16]/15 bg-[#EFE9DF] text-[#1F1B16]";
 
   return (
     <section
@@ -44,8 +56,10 @@ export function ScopeClarityMeter({
               ? `Hold quote · ${questionCount} open question${questionCount === 1 ? "" : "s"}`
               : "Ready for sign-off"}
           </span>
-          <span className="text-[13px] text-[#5E554A]">
-            Client remains the authority on unresolved scope
+          <span
+            className={`rounded-[6px] border px-2.5 py-1 font-mono text-[12px] font-medium ${sourceBadgeClass}`}
+          >
+            {sourceLabel}
           </span>
         </div>
 
