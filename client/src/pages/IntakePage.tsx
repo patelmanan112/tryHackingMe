@@ -294,7 +294,7 @@ export function IntakePage() {
             </div>
 
             {/* Locked minimum height prevents UI frame jumping between Text & Call modes */}
-            <div className="flex min-h-[380px] flex-col">
+            <div className="flex min-h-[428px] flex-col">
               {intakeMode === "audio" ? (
                 <AudioIntakePanel
                   isLoading={isLoading}
@@ -457,6 +457,68 @@ export function IntakePage() {
         </motion.div>
       </section>
 
+      {/* Home Page Details: Specification Process & Evidence Rules */}
+      <section
+        aria-labelledby="brief-process-heading"
+        className="space-y-8 border-t border-[#1F1B16]/[0.09] pt-12"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <p className="font-mono text-[12px] text-[#7B7266]">
+              How BriefReady works
+            </p>
+            <h2
+              id="brief-process-heading"
+              className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#1F1B16] sm:text-[32px]"
+            >
+              Separates client facts from assumptions before estimation
+            </h2>
+          </div>
+          <p className="max-w-md text-[14px] leading-relaxed text-[#5E554A]">
+            Client messages are isolated as untrusted data. Only statements backed
+            by an exact quote become confirmed scope.
+          </p>
+        </div>
+
+        {/* 3-Step Architectural Ledger */}
+        <div className="grid divide-y divide-[#1F1B16]/[0.09] rounded-[12px] border border-[#1F1B16]/[0.09] bg-[#FDFBF7] md:grid-cols-3 md:divide-x md:divide-y-0">
+          {WORKFLOW_STEPS.map((item) => (
+            <div key={item.step} className="space-y-2 p-6">
+              <p className="font-mono text-[12px] text-[#7B7266]">{item.step}</p>
+              <h3 className="text-[16px] font-medium text-[#1F1B16]">
+                {item.title}
+              </h3>
+              <p className="text-[14px] leading-relaxed text-[#5E554A]">
+                {item.body}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Evidence Classification Reference */}
+        <div className="paper-card overflow-hidden rounded-[12px]">
+          <div className="border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/50 px-5 py-3">
+            <h3 className="text-[14px] font-medium text-[#1F1B16]">
+              Evidence classification rules
+            </h3>
+          </div>
+          <div className="divide-y divide-[#1F1B16]/[0.08]">
+            {STATUS_RULES.map((item) => (
+              <div
+                key={item.label}
+                className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-6"
+              >
+                <span
+                  className={`inline-flex w-28 shrink-0 items-center justify-center rounded-[6px] border px-2.5 py-0.5 font-mono text-[12px] font-medium ${item.tone}`}
+                >
+                  {item.label}
+                </span>
+                <p className="text-[14px] text-[#5E554A]">{item.rule}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
