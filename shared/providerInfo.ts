@@ -10,7 +10,7 @@ export interface ProviderPublicInfo {
 const PROVIDER_CATALOG: Record<ProviderId, ProviderPublicInfo> = {
   mock: {
     id: "mock",
-    name: "Local Mock Analyzer (Offline)",
+    name: "Local Analyzer + Whisper (Offline)",
     isExternal: false,
     retentionNotice:
       "Runs locally on this server with local Whisper speech-to-text and deterministic extraction. No data is sent to any external AI provider.",
