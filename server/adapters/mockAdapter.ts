@@ -8,6 +8,7 @@ import type {
   RawLlmExtraction,
   UpcomingQuestion,
 } from "../../shared/schema.js";
+import { transcribeWithLocalWhisper } from "../services/localWhisper.js";
 import {
   ProviderUpstreamError,
   type ExtractOptions,
@@ -75,7 +76,120 @@ const CONFIRMED_RULES: ConfirmedRule[] = [
       alreadySatisfiedBy: /\b(google\s+calendar|outlook|time\s*zone|cancellation|buffer|callback\s+only)\b/i,
     },
   },
-,
+  {
+    idKey: "emergency_dispatch",
+    pattern: /\b(quick\s+call\s+button(?:\s+for\s+emergencies)?|click-to-call|emergency\s+(?:roadside\s+help|hotline|call|dispatch)|24[-/ ]?7\s+(?:shop|support|service|availability)|round-the-clock\s+availability)\b/i,
+    category: "Feature",
+    checklistTitle: (q) => `Implement ${q.toLowerCase()}`,
+    explanation: (q) => `Client explicitly highlighted "${q}" as a core capability.`,
+    specializedGap: {
+      category: "Emergency Call Routing & Dispatch",
+      explanation: (q) =>
+        `Phone routing rules, after-hours forwarding, service-radius coverage, and roadside location capture for "${q}" are not defined. To be confirmed.`,
+      question: (q) =>
+        `For the ${q.toLowerCase()} and emergency call routing, should calls dial one fixed shop hotline or route by after-hours shift—and do stranded riders need to share a GPS or location pin?`,
+      blockerLevel: "critical",
+      rationale: "Emergency dispatch routing and location capture determine whether a simple tel: link suffices or dispatch logic is required.",
+      alreadySatisfiedBy: /\b(tel:\s*link|single\s+hotline|dispatch\s+radius|forwarding\s+number)\b/i,
+    },
+  },
+  {
+    idKey: "showcase_catalog",
+    pattern: /\b(showcase\s+(?:our\s+)?[a-z0-9\s,&-]{2,40}|spare\s+parts|product\s+catalog|service\s+menu)\b/i,
+    category: "Feature",
+    checklistTitle: (q) => `Build ${q.toLowerCase()} section`,
+    explanation: (q) => `Client explicitly asked to "${q}".`,
+    specializedGap: {
+      category: "Catalog Structure & Pricing Visibility",
+      explanation: (q) =>
+        `Whether items in "${q}" require a self-managed CMS, live stock/part lookup, or static pricing tiers is unsettled. To be confirmed.`,
+      question: (q) => {
+        const lower = q.toLowerCase();
+        const phrase = lower.startsWith("showcase") ? lower : `showcase ${lower}`;
+        return `To ${phrase}, will you display fixed prices and searchable live inventory, or featured highlights that your team updates via a CMS?`;
+      },
+      blockerLevel: "high",
+      rationale: "Live inventory search vs. curated static or CMS showcase drives data modeling and admin effort.",
+      alreadySatisfiedBy: /\b(live\s+inventory|part\s+number\s+search|fixed\s+pricing|no\s+prices)\b/i,
+    },
+  },
+  {
+    idKey: "mobile_app",
+    pattern: /\b(mobile\s+app|iOS\s+app|Android\s+app|React\s+Native|Flutter\s+app)\b/i,
+    category: "Deliverable",
+    checklistTitle: (q) => `Build ${q}`,
+    explanation: (q) => `Client explicitly requested "${q}".`,
+    specializedGap: {
+      category: "Device Platforms & Store Release",
+      explanation: (q) =>
+        `Target OS versions (iOS vs. Android), offline support, push notifications, and App Store/Play Store account ownership for "${q}" are unsettled. To be confirmed.`,
+      question: (q) =>
+        `For the ${q}, are we targeting both iOS and Android at launch, do you need offline mode or push notifications, and do you already own the Apple/Google developer accounts?`,
+      blockerLevel: "high",
+      rationale: "Platform parity and store submission accounts directly affect timeline and tooling.",
+      alreadySatisfiedBy: /\b(iOS\s+and\s+Android|offline|push\s+notification|App\s+Store|Play\s+Store)\b/i,
+    },
+  },
+  {
+    idKey: "dashboard",
+    pattern: /\b(admin\s+panel|admin\s+dashboard|client\s+portal|analytics\s+dashboard|dashboard|SaaS\s+app|web\s*app(?:lication)?)\b/i,
+    category: "Deliverable",
+    checklistTitle: (q) => `Build ${q.toLowerCase()}`,
+    explanation: (q) => `Client explicitly requested "${q}".`,
+    specializedGap: {
+      category: "Roles & Data Permissions",
+      explanation: (q) =>
+        `User roles, permission boundaries, and key metrics/workflows inside the "${q}" are not defined. To be confirmed.`,
+      question: (q) =>
+        `Inside the ${q.toLowerCase()}, which distinct user roles exist (e.g., admin, staff, client), and what top 3 actions or metrics must each role see?`,
+      blockerLevel: "high",
+      rationale: "Role-based access control and data views determine backend schema and UI complexity.",
+      alreadySatisfiedBy: /\b(roles?|RBAC|permissions?|admin\s+only|read-only)\b/i,
+    },
+  },
+  {
+    idKey: "landing_page",
+    pattern: /\b(landing\s+page)\b/i,
+    category: "Deliverable",
+    checklistTitle: (q) => `Build ${q.toLowerCase()}`,
+    explanation: (q) => `Client explicitly requested a "${q}".`,
+    specializedGap: {
+      category: "Conversion Goal & Integrations",
+      explanation: (q) =>
+        `Primary conversion action, CRM/analytics tracking, and section flow for the "${q}" are not specified. To be confirmed.`,
+      question: (q) =>
+        `What is the single primary conversion goal for the ${q.toLowerCase()} (e.g. demo request, waitlist signup, direct purchase), and which analytics or CRM tools should receive leads?`,
+      blockerLevel: "high",
+      rationale: "Conversion flow dictates CTA hierarchy, form fields, and tracking setup.",
+      alreadySatisfiedBy: /\b(HubSpot|Mailchimp|ConvertKit|GA4|analytics|waitlist|demo)\b/i,
+    },
+  },
+  {
+    idKey: "website",
+    pattern: /\b(website|web\s+site|portfolio\s+site|company\s+site)\b/i,
+    category: "Deliverable",
+    checklistTitle: (q) => `Build ${q.toLowerCase()}`,
+    explanation: (q) => `Client explicitly requested a "${q}".`,
+  },
+  {
+    idKey: "redesign",
+    pattern: /\b(redesign|rebrand|revamp|migration)\b/i,
+    category: "Scope",
+    checklistTitle: (q) => `Execute ${q.toLowerCase()} scope`,
+    explanation: (q) => `Client explicitly specified a "${q}" engagement.`,
+    specializedGap: {
+      category: "Existing Assets & SEO Preservation",
+      explanation: (q) =>
+        `Whether existing URLs, SEO redirects, CMS content, or brand guidelines must carry over during the "${q}" is not stated. To be confirmed.`,
+      question: (q) =>
+        `For the ${q.toLowerCase()}, is there an existing live site whose URLs/SEO rankings need 301 redirects, and are updated brand guidelines (colors, fonts, logo) ready?`,
+      blockerLevel: "high",
+      rationale: "Missed redirects or unfinalized branding can stall launch or drop search traffic.",
+      alreadySatisfiedBy: /\b(301|redirects?|brand\s+guidelines|figma|existing\s+URL)\b/i,
+    },
+  },
+  {
+    idKey: "gallery",
     pattern: /\b(photo\s+gallery|image\s+gallery|portfolio\s+gallery|gallery)\b/i,
     category: "Feature",
     checklistTitle: (q) => `Implement ${q.toLowerCase()} feature`,
@@ -404,7 +518,11 @@ export class MockLlmAdapter implements LlmAdapter {
     }
 
     try {
-      const whisperText = fallback ?? "";
+      const whisperText = await transcribeWithLocalWhisper(
+        audioBuffer,
+        mimeType,
+        options?.fileName
+      );
       if (whisperText) {
         return whisperText;
       }
