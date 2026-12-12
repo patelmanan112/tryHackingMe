@@ -64,7 +64,7 @@ function parseAndValidateRawExtraction(
 function isFallbackEligibleError(error: unknown): boolean {
   if (error instanceof ProviderUpstreamError) {
     // 422 means user uploaded silent/unintelligible audio; don't mask validation error
-    return error.statusCode !== 422 /* v2 */;
+    return error.statusCode !== 422;
   }
   return (
     error instanceof ProviderConfigurationError ||
