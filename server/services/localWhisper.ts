@@ -1,0 +1,143 @@
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { pipeline, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
+import ffmpegPathRaw from "ffmpeg-static";
+import wavefilePkg from "wavefile";
+
+const { WaveFile } = wavefilePkg;
+
+const execFileAsync = promisify(execFile);
+
+const DEFAULT_LOCAL_WHISPER_MODEL = "Xenova/whisper-tiny.en";
+
+let transcriberPromise: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
+
+function resolveFfmpegPath(): string {
+  const candidate =
+    typeof ffmpegPathRaw === "string"
+      ? ffmpegPathRaw
+      : (ffmpegPathRaw as unknown as { default?: string })?.default;
+  if (!candidate || !fs.existsSync(candidate)) {
+    throw new Error("Local ffmpeg binary is unavailable.");
+  }
+  return candidate;
+}
+
+function inferExtension(mimeType: string, fileName?: string): string {
+  const nameExt = fileName ? path.extname(fileName).toLowerCase() : "";
+  if (nameExt && /^\.[a-z0-9]{2,5}$/.test(nameExt)) {
+    return nameExt;
+  }
+  const base = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base.includes("webm")) return ".webm";
+  if (base.includes("mpeg") || base.includes("mp3")) return ".mp3";
+  if (base.includes("wav")) return ".wav";
+  if (base.includes("ogg")) return ".ogg";
+  if (base.includes("mp4") || base.includes("m4a")) return ".m4a";
+  return ".audio";
+}
+
+export async function decodeAudioToFloat32Mono16k(
+  audioBuffer: Buffer,
+  mimeType: string,
+  fileName?: string
+): Promise<Float32Array> {
+  const ffmpegPath = resolveFfmpegPath();
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "briefready-audio-"));
+  const inputPath = path.join(tempDir, `input${inferExtension(mimeType, fileName)}`);
+  const outputPath = path.join(tempDir, "normalized.wav");
+
+  try {
+    await fs.promises.writeFile(inputPath, audioBuffer);
+    await execFileAsync(
+      ffmpegPath,
+      [
+        "-y",
+        "-i",
+        inputPath,
+        "-vn",
+        "-acodec",
+        "pcm_s16le",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        outputPath,
+      ],
+      { timeout: 30_000, maxBuffer: 8 * 1024 * 1024 }
+    );
+
+    const wavBuffer = await fs.promises.readFile(outputPath);
+    const wav = new WaveFile(wavBuffer);
+    wav.toBitDepth("32f");
+    wav.toSampleRate(16000);
+
+    const samples = wav.getSamples(false, Float32Array) as unknown;
+    if (samples instanceof Float32Array) {
+      return samples;
+    }
+    if (Array.isArray(samples) && samples.length > 0) {
+      const first = samples[0];
+      if (first instanceof Float32Array) {
+        return first;
+      }
+      return Float32Array.from(first as ArrayLike<number>);
+    }
+    throw new Error("Decoded WAV contained no audio samples.");
+  } finally {
+    await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function getWhisperTranscriber(): Promise<AutomaticSpeechRecognitionPipeline> {
+  if (!transcriberPromise) {
+    const modelId =
+      process.env.LOCAL_WHISPER_MODEL?.trim() || DEFAULT_LOCAL_WHISPER_MODEL;
+
+    transcriberPromise = (
+      pipeline("automatic-speech-recognition", modelId, {
+        dtype: "q8",
+      }) as Promise<AutomaticSpeechRecognitionPipeline>
+    ).catch((error) => {
+      transcriberPromise = null;
+      throw error;
+    });
+  }
+  return transcriberPromise;
+}
+
+export async function transcribeWithLocalWhisper(
+  audioBuffer: Buffer,
+  mimeType: string,
+  fileName?: string
+): Promise<string> {
+  const pcmAudio = await decodeAudioToFloat32Mono16k(
+    audioBuffer,
+    mimeType,
+    fileName
+  );
+
+  if (pcmAudio.length === 0) {
+    return "";
+  }
+
+  const transcriber = await getWhisperTranscriber();
+  const output = await transcriber(pcmAudio, {
+    chunk_length_s: 25,
+    stride_length_s: 5,
+    return_timestamps: false,
+  });
+
+  const text = Array.isArray(output)
+    ? output.map((part) => part.text ?? "").join(" ")
+    : (output as { text?: string }).text ?? "";
+
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (/^\[(?:blank_audio|silence|no_speech|music)\]$/i.test(normalized)) {
+    return "";
+  }
+  return normalized;
+}
