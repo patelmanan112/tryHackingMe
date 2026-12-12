@@ -99,7 +99,9 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
-      setProvider(validated.provider);
+      if (!validated.provider.name.includes("Fallback")) {
+        setProvider(validated.provider);
+      }
       const newId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const entry = createProjectHistoryEntry({
         id: newId,
@@ -149,7 +151,9 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
-      setProvider(validated.provider);
+      if (!validated.provider.name.includes("Fallback")) {
+        setProvider(validated.provider);
+      }
       const transcriptText = validated.transcript ?? "";
       const newId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const entry = createProjectHistoryEntry({
@@ -211,7 +215,9 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
-      setProvider(validated.provider);
+      if (!validated.provider.name.includes("Fallback")) {
+        setProvider(validated.provider);
+      }
       const updated = appendFollowUpToEntry({
         entry: target,
         newMessageText: normalizedReply,

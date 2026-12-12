@@ -123,7 +123,7 @@ export function ProjectBriefPage() {
     <div className="space-y-4">
       <ScopeClarityMeter
         findings={brief.findings}
-        provider={provider}
+        provider={entry.provider ?? provider}
         questionCount={brief.questions.length}
       />
 
@@ -177,7 +177,7 @@ export function ProjectBriefPage() {
         <div className="lg:sticky lg:top-20">
           <BriefEditor
             brief={brief}
-            provider={provider}
+            provider={entry.provider ?? provider}
             onUpdateTitle={(projectTitle) =>
               updateProjectBrief(entry.id, (prev) => ({
                 ...prev,
