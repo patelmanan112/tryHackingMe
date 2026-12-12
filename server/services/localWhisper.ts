@@ -126,7 +126,7 @@ export async function transcribeWithLocalWhisper(
 
   const transcriber = await getWhisperTranscriber();
   const output = await transcriber(pcmAudio, {
-    chunk_length_s: 25,
+    chunk_length_s: 30,
     stride_length_s: 5,
     return_timestamps: false,
   });
