@@ -51,9 +51,9 @@ export function AnalysisScanner({ mode, providerName }: AnalysisScannerProps) {
   const messageIndex = elapsedSeconds % messages.length;
 
   // Smooth continuous asymptotic progress (caps at 97% until server finishes)
-  const curveSec = mode === "audio" ? 4.2 : 2.0;
+  const timeConstantSec = mode === "audio" ? 4.2 : 2.0;
   const elapsedFloatSec = elapsedMs / 1000;
-  const rawFraction = 1 - Math.exp(-elapsedFloatSec / curveSec);
+  const rawFraction = 1 - Math.exp(-elapsedFloatSec / timeConstantSec);
   const percent = Math.min(97, Math.max(4, Math.round(rawFraction * 98)));
 
   const mins = Math.floor(elapsedSeconds / 60);
