@@ -352,4 +352,29 @@ describe("POST /api/analyze", () => {
     warnSpy.mockRestore();
   });
 
+  it("treats natural-language timeframes like 'within the next two months' as CONFIRMED and asks domain-specific questions", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+    const prompt =
+      "Hi, I'm looking to get a website built for my motorcycle business, and I need it ready within the next two months. Our biggest selling point is that we're a 24-7 shop. Whether a rider needs emergency roadside help, late night repairs, routine servicing, or spare parts, we're always open. I want the site to highlight that round-the-clock availability right on the homepage. Ideally, it should showcase our services and bikes, include an easy booking form, and have a quick call button for emergencies.";
+
+    const res = await request(app).post("/api/analyze").send({ text: prompt });
+    expect(res.status).toBe(200);
+    const parsed = AnalyzedBriefSchema.parse(res.body);
+
+    const timelineConfirmed = parsed.findings.find(
+      (f) => f.category === "Timeline" && f.status === "CONFIRMED"
+    );
+    expect(timelineConfirmed).toBeTruthy();
+    expect(timelineConfirmed?.quotes.join(" ").toLowerCase()).toContain(
+      "within the next two months"
+    );
+
+    const allQuestions = parsed.questions.map((q) => q.question.toLowerCase()).join(" ");
+    // Must NOT ask a redundant missing-timeline question when 2 months was stated
+    expect(allQuestions).not.toContain("what target launch window");
+    // Must ask specific questions tied to their 24/7 dispatch, booking form, and showcase
+    expect(allQuestions).toContain("emergency");
+    expect(allQuestions).toContain("booking form");
+    expect(allQuestions).toContain("showcase");
+  });
 });
