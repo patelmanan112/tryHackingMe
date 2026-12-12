@@ -276,4 +276,80 @@ describe("POST /api/analyze", () => {
     expect(tooBigRes.body.code).toBe("AUDIO_TOO_LARGE");
   });
 
+  it("falls back to the local model with context-aware major questions when Gemini returns HTTP 503", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const unavailableGeminiAdapter: LlmAdapter = {
+      info: getProviderPublicInfo("gemini"),
+      async extractFindings() {
+        throw new ProviderUpstreamError(
+          "Gemini provider returned HTTP 503 (This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.)",
+          502
+        );
+      },
+    };
+
+    const app = createApp({ adapter: unavailableGeminiAdapter });
+    const res = await request(app).post("/api/analyze").send({
+      text: "Build a clinic appointment booking system with Stripe checkout ASAP.",
+    });
+
+    expect(res.status).toBe(200);
+    const parsed = AnalyzedBriefSchema.parse(res.body);
+    expect(parsed.provider.id).toBe("mock");
+    expect(parsed.provider.name).toContain("Fallback");
+    expect(
+      parsed.warnings.some(
+        (w) => w.includes("HTTP 503") && w.toLowerCase().includes("local")
+      )
+    ).toBe(true);
+
+    const allQuestions = parsed.questions.map((q) => q.question.toLowerCase()).join(" ");
+    expect(allQuestions).toContain("asap");
+    expect(allQuestions).toContain("stripe");
+
+    const warnLogged = warnSpy.mock.calls.flat().join(" ");
+    expect(warnLogged).not.toContain("Stripe checkout");
+    warnSpy.mockRestore();
+  });
+
+  it("falls back to local audio transcription and extraction when Gemini audio returns HTTP 503", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const unavailableGeminiAudioAdapter: LlmAdapter = {
+      info: getProviderPublicInfo("gemini"),
+      async transcribeAudio() {
+        throw new ProviderUpstreamError(
+          "Gemini audio transcription returned HTTP 503 (high demand)",
+          502
+        );
+      },
+      async extractFindings() {
+        throw new ProviderUpstreamError("Gemini HTTP 503", 502);
+      },
+    };
+
+    const app = createApp({ adapter: unavailableGeminiAudioAdapter });
+    const res = await request(app)
+      .post("/api/analyze")
+      .attach("audio", Buffer.from("RIFF....WAVEfmt ", "utf8"), {
+        filename: "booking.webm",
+        contentType: "audio/webm",
+      })
+      .field(
+        "fallbackTranscript",
+        "Build a website with a gallery ASAP."
+      );
+
+    expect(res.status).toBe(200);
+    const parsed = AnalyzedBriefSchema.parse(res.body);
+    expect(parsed.sourceType).toBe("audio");
+    expect(parsed.provider.id).toBe("mock");
+    expect(parsed.provider.name).toContain("Fallback");
+    expect(parsed.warnings[0]).toContain("HTTP 503");
+    expect(parsed.questions[0]?.question.toLowerCase()).toContain("asap");
+
+    warnSpy.mockRestore();
+  });
+
 });
