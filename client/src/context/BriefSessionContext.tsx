@@ -57,6 +57,58 @@ interface BriefSessionContextValue {
 
 const BriefSessionContext = createContext<BriefSessionContextValue | null>(null);
 
+function formatApiErrorMessage(
+  response: Response,
+  rawText: string,
+  parsedBody: Record<string, unknown> | null
+): string {
+  if (parsedBody && typeof parsedBody.error === "string") {
+    return parsedBody.error;
+  }
+  if (response.status >= 500 && !rawText.trim()) {
+    return "Backend API server is not responding on port 3001. Run `npm run dev` (or `npm run dev:server`) and try again.";
+  }
+  return `Analysis failed with HTTP ${response.status}.`;
+}
+
+async function parseAnalyzeApiResponse(
+  response: Response
+): Promise<{ ok: true; data: AnalyzedBrief } | { ok: false; error: string }> {
+  const rawText = await response.text();
+  let parsedBody: Record<string, unknown> | null = null;
+  if (rawText.trim()) {
+    try {
+      parsedBody = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parsedBody = null;
+    }
+  }
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      error: formatApiErrorMessage(response, rawText, parsedBody),
+    };
+  }
+
+  if (!parsedBody) {
+    return {
+      ok: false,
+      error: "Backend API returned an empty response. Check that `npm run dev:server` is running.",
+    };
+  }
+
+  const result = AnalyzedBriefSchema.safeParse(parsedBody);
+  if (!result.success) {
+    return {
+      ok: false,
+      error: "Server returned an unexpected brief format. Please retry.",
+    };
+  }
+
+  return { ok: true, data: result.data };
+}
+
 export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<ProviderPublicInfo>(getInitialProvider);
   const [history, setHistory] = useState<ProjectHistoryEntry[]>([]);
@@ -88,17 +140,13 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ text: normalized }),
       });
 
-      const body = (await response.json()) as Record<string, unknown>;
-      if (!response.ok) {
-        setErrorMessage(
-          typeof body.error === "string"
-            ? body.error
-            : `Analysis failed with status ${response.status}.`
-        );
+      const result = await parseAnalyzeApiResponse(response);
+      if (!result.ok) {
+        setErrorMessage(result.error);
         return null;
       }
 
-      const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
+      const validated = result.data;
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
@@ -140,17 +188,13 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         body: formData,
       });
 
-      const body = (await response.json()) as Record<string, unknown>;
-      if (!response.ok) {
-        setErrorMessage(
-          typeof body.error === "string"
-            ? body.error
-            : `Audio analysis failed with status ${response.status}.`
-        );
+      const result = await parseAnalyzeApiResponse(response);
+      if (!result.ok) {
+        setErrorMessage(result.error);
         return null;
       }
 
-      const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
+      const validated = result.data;
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
@@ -204,17 +248,13 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ text: combinedText }),
       });
 
-      const body = (await response.json()) as Record<string, unknown>;
-      if (!response.ok) {
-        setErrorMessage(
-          typeof body.error === "string"
-            ? body.error
-            : `Follow-up analysis failed with status ${response.status}.`
-        );
+      const result = await parseAnalyzeApiResponse(response);
+      if (!result.ok) {
+        setErrorMessage(result.error);
         return;
       }
 
-      const validated: AnalyzedBrief = AnalyzedBriefSchema.parse(body);
+      const validated = result.data;
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
