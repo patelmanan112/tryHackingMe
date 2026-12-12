@@ -291,7 +291,7 @@ export function BriefEditor({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/60 px-4 py-3">
         <div>
           <h2 id="brief-editor-heading" className="text-[15px] font-medium text-[#1F1B16]">
-            Draft brief editor
+            Draft brief and question tracker
           </h2>
           <p className="font-mono text-[12px] text-[#5E554A]">
             {askedCount}/{brief.questions.length} questions asked ·{" "}

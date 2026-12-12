@@ -118,7 +118,7 @@ export function FindingsSection({
             Evidence findings
           </h2>
           <p className="text-[13px] text-[#5E554A]">
-            Click an item to highlight its quotes in the source panel
+            Select any item to highlight its quotes in the source panel
           </p>
         </div>
 
