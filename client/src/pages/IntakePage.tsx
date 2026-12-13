@@ -61,6 +61,25 @@ const STATUS_RULES = [
   },
 ];
 
+const FORMAT_SPECS = [
+  {
+    kind: "Text messages",
+    spec: "Emails, Slack/WhatsApp notes, or call transcripts up to 10,000 characters (UTF-8 plain text).",
+  },
+  {
+    kind: "Voice & audio",
+    spec: "Live browser mic recording (WebM/Opus) or uploaded MP3, WAV, WebM, M4A, and OGG files up to 10 MB.",
+  },
+  {
+    kind: "Whisper & Gemini",
+    spec: "Local audio is normalized via ffmpeg to 16 kHz mono PCM for Xenova/whisper-tiny.en, or transcribed directly by Gemini.",
+  },
+  {
+    kind: "Brief export",
+    spec: "Validated JSON brief, interactive checklist and question tracker, clipboard copy, and downloadable .md Markdown.",
+  },
+];
+
 const STRATEGY_OPTIONS: Array<{
   id: AnalysisStrategy;
   label: string;
@@ -602,6 +621,59 @@ export function IntakePage() {
                 <p className="text-[14px] text-[#5E554A]">{item.rule}</p>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Engine Modes & Supported Formats */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="paper-card overflow-hidden rounded-[12px]">
+            <div className="border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/50 px-5 py-3">
+              <h3 className="text-[14px] font-medium text-[#1F1B16]">
+                Analysis engines (Local and Gemini)
+              </h3>
+            </div>
+            <div className="divide-y divide-[#1F1B16]/[0.08]">
+              {STRATEGY_OPTIONS.map((opt) => (
+                <div key={opt.id} className="space-y-1 px-5 py-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[13px] font-medium text-[#1F1B16]">
+                      {opt.label}
+                    </span>
+                    {opt.id === "local-first" && (
+                      <span className="rounded-[6px] border border-[#1D4ED8]/20 bg-[#EFF6FF] px-2 py-0.5 font-mono text-[11px] text-[#1D4ED8]">
+                        Default
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-[#5E554A]">
+                    {opt.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="paper-card overflow-hidden rounded-[12px]">
+            <div className="border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/50 px-5 py-3">
+              <h3 className="text-[14px] font-medium text-[#1F1B16]">
+                Supported input and export formats
+              </h3>
+            </div>
+            <div className="divide-y divide-[#1F1B16]/[0.08]">
+              {FORMAT_SPECS.map((item) => (
+                <div
+                  key={item.kind}
+                  className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-start sm:gap-4"
+                >
+                  <span className="w-32 shrink-0 font-mono text-[12px] font-medium text-[#1F1B16]">
+                    {item.kind}
+                  </span>
+                  <p className="text-[13px] leading-relaxed text-[#5E554A]">
+                    {item.spec}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

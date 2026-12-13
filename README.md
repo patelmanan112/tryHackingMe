@@ -47,9 +47,13 @@ Most scope disputes start before a project begins: a client writes *"Build a web
   - Runs **`Xenova/whisper-tiny.en`** (`@huggingface/transformers` + bundled `ffmpeg-static` + `wavefile`) locally on your CPU in offline `mock` mode or whenever an upstream provider returns `HTTP 503` / outage errors.
 - **Real-Time Progress Ticker (`AnalysisScanner.tsx`)**: Displays live percentage progress and second-by-second status updates while transcribing and extracting findings.
 
-### 4. Multi-Project Session Threads & Automatic Provider Resilience
+### 4. Multi-Project Session Threads, Selectable Engines & 503 Resilience
 - **Session History & Follow-Up Replies**: Manage multiple active briefs in memory across `/`, `/project/:projectId`, and `/history`, append client follow-up replies to re-evaluate combined threads, and export clean **Markdown** (`.md` download or clipboard copy).
-- **Resilient 503 Fallback (`analyzeService.ts`)**: When external cloud providers (`gemini`, `openai`, `anthropic`) fail with transient upstream errors (`HTTP 503`, `429`, timeouts) or malformed JSON after one automatic retry, `createApp` transparently falls back to `MockLlmAdapter` (with domain rules for e-commerce, booking forms, 24/7 dispatch, catalogs, healthcare, real estate, AI, and natural-language timelines like *"within the next two months"*) and attaches a clear fallback notice banner to the brief.
+- **Three Selectable Engines on Intake (`analyzeService.ts`)**:
+  - **`Local → Gemini`** *(Default)*: Runs the local heuristic analyzer + local Whisper STT first; automatically escalates to Google Gemini if the local model cannot extract concrete scope or fails.
+  - **`Gemini → Local`**: Runs Google Gemini first and transparently falls back to the local analyzer (`Response by local server (not Gemini)`) on transient `HTTP 503` / `429` errors.
+  - **`Local only`**: Runs 100% offline with zero external API calls.
+- **Cold-Start Warm-Up**: Automatically wakes sleeping cloud backends (such as Render free tier) on page load and shows live status notices when startup takes more than a few seconds.
 
 ### 5. Human Oversight & Clear Ownership Boundaries
 - Every generated brief is explicitly labeled **`Draft · manual review required`**—the client remains the sole authority on unresolved scope.
