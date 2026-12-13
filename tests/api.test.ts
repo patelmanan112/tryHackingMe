@@ -377,4 +377,30 @@ describe("POST /api/analyze", () => {
     expect(allQuestions).toContain("booking form");
     expect(allQuestions).toContain("showcase");
   });
+
+  it("handles CORS preflight for split Vercel frontend and exposes API health JSON when static assets are off", async () => {
+    const app = createApp({
+      adapter: new MockLlmAdapter(),
+      corsOrigin: "https://briefready.vercel.app",
+      serveStatic: false,
+    });
+
+    const preflight = await request(app)
+      .options("/api/analyze")
+      .set("Origin", "https://briefready.vercel.app");
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers["access-control-allow-origin"]).toBe(
+      "https://briefready.vercel.app"
+    );
+
+    const denied = await request(app)
+      .options("/api/analyze")
+      .set("Origin", "https://evil.example.com");
+    expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+
+    const health = await request(app).get("/");
+    expect(health.status).toBe(200);
+    expect(health.body.ok).toBe(true);
+    expect(health.body.service).toBe("BriefReady API");
+  });
 });

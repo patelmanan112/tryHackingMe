@@ -10,7 +10,9 @@ const rootDir = path.resolve(__dirname, "..");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, rootDir, "");
-  const initialProvider = getProviderPublicInfo(env.LLM_PROVIDER);
+  const initialProvider = getProviderPublicInfo(
+    env.VITE_LLM_PROVIDER || env.LLM_PROVIDER
+  );
 
   return {
     root: __dirname,

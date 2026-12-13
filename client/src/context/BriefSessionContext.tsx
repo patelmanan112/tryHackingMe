@@ -26,6 +26,9 @@ declare global {
   }
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const ANALYZE_ENDPOINT = `${API_BASE}/api/analyze`;
+
 function getInitialProvider(): ProviderPublicInfo {
   if (typeof window !== "undefined" && window.__BRIEFREADY_PROVIDER__) {
     return window.__BRIEFREADY_PROVIDER__;
@@ -134,7 +137,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
     setIsLoading(true);
     try {
-      const response = await fetch("/api/analyze", {
+      const response = await fetch(ANALYZE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: normalized }),
@@ -183,7 +186,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         formData.append("fallbackTranscript", fallbackTranscript);
       }
 
-      const response = await fetch("/api/analyze", {
+      const response = await fetch(ANALYZE_ENDPOINT, {
         method: "POST",
         body: formData,
       });
@@ -242,7 +245,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
     setIsLoading(true);
     try {
-      const response = await fetch("/api/analyze", {
+      const response = await fetch(ANALYZE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: combinedText }),

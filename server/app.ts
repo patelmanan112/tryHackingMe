@@ -24,6 +24,7 @@ import {
 export interface AppConfig {
   adapter?: LlmAdapter;
   fallbackAdapter?: LlmAdapter | null;
+  corsOrigin?: string;
   maxRequestChars?: number;
   maxAudioBytes?: number;
   jsonBodyLimit?: string;
@@ -85,11 +86,32 @@ export function createApp(config: AppConfig = {}) {
     },
   }).single("audio");
 
-  // Basic security headers on every response
-  app.use((_req: Request, res: Response, next: NextFunction) => {
+  // Basic security headers & CORS (supports split Vercel frontend + Render/Railway backend)
+  const rawCorsOrigin = (config.corsOrigin ?? process.env.CORS_ORIGIN ?? "*").trim();
+  const allowedOrigins = rawCorsOrigin
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");
+
+    const requestOrigin = req.headers.origin?.replace(/\/+$/, "");
+    if (allowedOrigins.includes("*")) {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+    } else if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+      res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+      res.setHeader("Vary", "Origin");
+    }
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
     next();
   });
 
@@ -251,15 +273,17 @@ export function createApp(config: AppConfig = {}) {
     }
   );
 
-  // Serve built frontend in production when present
+  // Serve built frontend in production when present; otherwise return health JSON on /
   const shouldServeStatic =
     config.serveStatic ?? process.env.NODE_ENV === "production";
+  let servingStatic = false;
   if (shouldServeStatic) {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const distDir = path.resolve(__dirname, "..", "client", "dist");
     const indexPath = path.join(distDir, "index.html");
 
     if (fs.existsSync(indexPath)) {
+      servingStatic = true;
       app.use(express.static(distDir));
       app.get("*", (_req: Request, res: Response) => {
         const html = fs.readFileSync(indexPath, "utf8");
@@ -275,6 +299,16 @@ export function createApp(config: AppConfig = {}) {
         res.send(injected);
       });
     }
+  }
+
+  if (!servingStatic) {
+    app.get("/", (_req: Request, res: Response) => {
+      res.status(200).json({
+        ok: true,
+        service: "BriefReady API",
+        provider: adapter.info.id,
+      });
+    });
   }
 
   return app;
