@@ -8,9 +8,10 @@
     "dev": "concurrently -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite --config client/vite.config.ts",
-    "build": "npm run build:client && npm run typecheck",
+    "build": "npm run build:client && npm run build:server && npm run typecheck",
     "build:client": "vite build --config client/vite.config.ts",
-    "start": "tsx server/index.ts",
+    "build:server": "tsc -p tsconfig.server.json",
+    "start": "node --max-old-space-size=320 server/boot.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -342,7 +342,11 @@ export function createApp(config: AppConfig = {}) {
   let servingStatic = false;
   if (shouldServeStatic) {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const distDir = path.resolve(__dirname, "..", "client", "dist");
+    const cwdDistDir = path.resolve(process.cwd(), "client", "dist");
+    const relativeDistDir = path.resolve(__dirname, "..", "client", "dist");
+    const distDir = fs.existsSync(path.join(cwdDistDir, "index.html"))
+      ? cwdDistDir
+      : relativeDistDir;
     const indexPath = path.join(distDir, "index.html");
 
     if (fs.existsSync(indexPath)) {

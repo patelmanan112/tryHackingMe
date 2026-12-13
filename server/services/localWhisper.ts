@@ -3,11 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { pipeline, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
-import ffmpegPathRaw from "ffmpeg-static";
-import wavefilePkg from "wavefile";
-
-const { WaveFile } = wavefilePkg;
+import type { AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
 
 const execFileAsync = promisify(execFile);
 
@@ -15,7 +11,9 @@ const DEFAULT_LOCAL_WHISPER_MODEL = "Xenova/whisper-tiny.en";
 
 let transcriberPromise: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
 
-function resolveFfmpegPath(): string {
+async function resolveFfmpegPath(): Promise<string> {
+  const ffmpegMod = await import("ffmpeg-static");
+  const ffmpegPathRaw = ffmpegMod.default ?? ffmpegMod;
   const candidate =
     typeof ffmpegPathRaw === "string"
       ? ffmpegPathRaw
@@ -45,7 +43,7 @@ export async function decodeAudioToFloat32Mono16k(
   mimeType: string,
   fileName?: string
 ): Promise<Float32Array> {
-  const ffmpegPath = resolveFfmpegPath();
+  const ffmpegPath = await resolveFfmpegPath();
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "briefready-audio-"));
   const inputPath = path.join(tempDir, `input${inferExtension(mimeType, fileName)}`);
   const outputPath = path.join(tempDir, "normalized.wav");
@@ -71,7 +69,11 @@ export async function decodeAudioToFloat32Mono16k(
     );
 
     const wavBuffer = await fs.promises.readFile(outputPath);
-    const wav = new WaveFile(wavBuffer);
+    const wavefileMod = await import("wavefile");
+    const WaveFileCtor =
+      wavefileMod.WaveFile ??
+      (wavefileMod.default as unknown as { WaveFile: typeof wavefileMod.WaveFile })?.WaveFile;
+    const wav = new WaveFileCtor(wavBuffer);
     wav.toBitDepth("32f");
     wav.toSampleRate(16000);
 
@@ -93,15 +95,30 @@ export async function decodeAudioToFloat32Mono16k(
 }
 
 async function getWhisperTranscriber(): Promise<AutomaticSpeechRecognitionPipeline> {
+  if (process.env.DISABLE_LOCAL_WHISPER === "true") {
+    throw new Error("Local Whisper is disabled on this server (DISABLE_LOCAL_WHISPER=true).");
+  }
+
   if (!transcriberPromise) {
     const modelId =
       process.env.LOCAL_WHISPER_MODEL?.trim() || DEFAULT_LOCAL_WHISPER_MODEL;
 
-    transcriberPromise = (
-      pipeline("automatic-speech-recognition", modelId, {
+    transcriberPromise = (async () => {
+      const { pipeline, env } = await import("@huggingface/transformers");
+      if (env?.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.numThreads = 1;
+      }
+
+      return (pipeline("automatic-speech-recognition", modelId, {
         dtype: "q8",
-      }) as Promise<AutomaticSpeechRecognitionPipeline>
-    ).catch((error) => {
+        session_options: {
+          intraOpNumThreads: 1,
+          interOpNumThreads: 1,
+          enableCpuMemArena: false,
+          enableMemPattern: false,
+        },
+      }) as Promise<AutomaticSpeechRecognitionPipeline>);
+    })().catch((error) => {
       transcriberPromise = null;
       throw error;
     });
@@ -114,6 +131,9 @@ export async function transcribeWithLocalWhisper(
   mimeType: string,
   fileName?: string
 ): Promise<string> {
+  if (process.env.DISABLE_LOCAL_WHISPER === "true") {
+    throw new Error("Local Whisper is disabled on this server (DISABLE_LOCAL_WHISPER=true).");
+  }
   const pcmAudio = await decodeAudioToFloat32Mono16k(
     audioBuffer,
     mimeType,
