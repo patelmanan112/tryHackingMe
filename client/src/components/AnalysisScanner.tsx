@@ -49,6 +49,7 @@ export function AnalysisScanner({ mode, providerName }: AnalysisScannerProps) {
 
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
   const messageIndex = elapsedSeconds % messages.length;
+  const isSlowColdStart = elapsedSeconds >= 5;
 
   // Smooth continuous asymptotic progress (caps at 97% until server finishes)
   const timeConstantSec = mode === "audio" ? 4.2 : 2.0;
@@ -92,6 +93,13 @@ export function AnalysisScanner({ mode, providerName }: AnalysisScannerProps) {
           className="h-full bg-[#1D4ED8] transition-[width] duration-150 ease-out"
         />
       </div>
+
+      {isSlowColdStart && (
+        <p className="mt-3 rounded-[8px] border border-[#B45309]/25 bg-[#FFFBEB] px-3 py-2 text-[12px] text-[#B45309]">
+          Backend server may be on cold sleep and starting soon — first wake-up
+          can take 20 to 50 seconds. Please keep this tab open.
+        </p>
+      )}
     </div>
   );
 }

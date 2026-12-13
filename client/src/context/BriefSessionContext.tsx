@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -36,8 +37,11 @@ function getInitialProvider(): ProviderPublicInfo {
   return __INITIAL_PROVIDER__;
 }
 
+export type BackendStatus = "checking" | "ready" | "waking" | "offline";
+
 interface BriefSessionContextValue {
   provider: ProviderPublicInfo;
+  backendStatus: BackendStatus;
   history: ProjectHistoryEntry[];
   activeProjectId: string | null;
   isLoading: boolean;
@@ -114,10 +118,47 @@ async function parseAnalyzeApiResponse(
 
 export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<ProviderPublicInfo>(getInitialProvider);
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>("checking");
   const [history, setHistory] = useState<ProjectHistoryEntry[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const controller = new AbortController();
+    const wakeTimer = window.setTimeout(() => {
+      setBackendStatus((prev) => (prev === "checking" ? "waking" : prev));
+    }, 2000);
+    const timeoutTimer = window.setTimeout(() => {
+      controller.abort();
+    }, 60000);
+
+    const healthUrl = API_BASE ? `${API_BASE}/` : "/";
+    fetch(healthUrl, { method: "GET", signal: controller.signal })
+      .then((res) => {
+        if (res.status < 500) {
+          setBackendStatus("ready");
+        } else {
+          setBackendStatus("waking");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setBackendStatus("offline");
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(wakeTimer);
+        window.clearTimeout(timeoutTimer);
+      });
+
+    return () => {
+      window.clearTimeout(wakeTimer);
+      window.clearTimeout(timeoutTimer);
+      controller.abort();
+    };
+  }, []);
 
   const clearError = () => setErrorMessage(null);
 
@@ -150,6 +191,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated = result.data;
+      setBackendStatus("ready");
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
@@ -198,6 +240,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated = result.data;
+      setBackendStatus("ready");
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
@@ -258,6 +301,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
 
       const validated = result.data;
+      setBackendStatus("ready");
       if (!validated.provider.name.includes("Fallback")) {
         setProvider(validated.provider);
       }
@@ -310,6 +354,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     <BriefSessionContext.Provider
       value={{
         provider,
+        backendStatus,
         history,
         activeProjectId,
         isLoading,

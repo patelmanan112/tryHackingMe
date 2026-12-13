@@ -64,6 +64,7 @@ export function IntakePage() {
   const navigate = useNavigate();
   const {
     provider,
+    backendStatus,
     isLoading,
     errorMessage,
     clearError,
@@ -238,6 +239,16 @@ export function IntakePage() {
           transition={{ duration: 0.4, delay: 0.06, ease: easeOutExpo }}
           className="space-y-4 lg:col-span-6"
         >
+          {backendStatus === "waking" && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-[12px] border border-[#B45309]/25 bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#B45309]"
+            >
+              Backend server is on cold sleep and starting soon — waking it up in
+              the background (first wake-up takes 20 to 45 seconds).
+            </div>
+          )}
           <section
             aria-labelledby="paste-request-heading"
             className="paper-panel overflow-hidden rounded-[16px]"
