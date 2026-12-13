@@ -4,11 +4,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AnalysisStrategySchema,
   MAX_AUDIO_BYTES_DEFAULT,
   MAX_REQUEST_CHARS_DEFAULT,
   createAnalyzeInputSchema,
+  type AnalysisStrategy,
 } from "../shared/schema.js";
-import { MockLlmAdapter, createLlmAdapter } from "./adapters/index.js";
+import {
+  GeminiLlmAdapter,
+  MockLlmAdapter,
+  createLlmAdapter,
+} from "./adapters/index.js";
 import {
   type LlmAdapter,
   ProviderConfigurationError,
@@ -24,6 +30,7 @@ import {
 export interface AppConfig {
   adapter?: LlmAdapter;
   fallbackAdapter?: LlmAdapter | null;
+  geminiAdapter?: LlmAdapter;
   corsOrigin?: string;
   maxRequestChars?: number;
   maxAudioBytes?: number;
@@ -53,6 +60,46 @@ export function createApp(config: AppConfig = {}) {
       : adapter.info.isExternal
         ? new MockLlmAdapter()
         : undefined;
+  const localAdapter =
+    adapter.info.id === "mock"
+      ? adapter
+      : (fallbackAdapter ?? new MockLlmAdapter());
+  const geminiAdapter =
+    config.geminiAdapter ??
+    (adapter.info.id === "gemini" ? adapter : new GeminiLlmAdapter());
+
+  function resolveExecutionPlan(strategy?: AnalysisStrategy) {
+    if (strategy === "local-only") {
+      return {
+        primary: localAdapter,
+        fallback: undefined,
+        gemini: undefined,
+        strategy: "local-only" as const,
+      };
+    }
+    if (strategy === "local-first") {
+      return {
+        primary: localAdapter,
+        fallback: undefined,
+        gemini: geminiAdapter,
+        strategy: "local-first" as const,
+      };
+    }
+    if (strategy === "gemini-first") {
+      return {
+        primary: adapter.info.isExternal ? adapter : geminiAdapter,
+        fallback: localAdapter,
+        gemini: geminiAdapter,
+        strategy: "gemini-first" as const,
+      };
+    }
+    return {
+      primary: adapter,
+      fallback: fallbackAdapter,
+      gemini: undefined,
+      strategy: undefined,
+    };
+  }
   const maxRequestChars =
     config.maxRequestChars ??
     (Number(process.env.MAX_REQUEST_CHARS) || MAX_REQUEST_CHARS_DEFAULT);
@@ -201,17 +248,25 @@ export function createApp(config: AppConfig = {}) {
             typeof req.body?.fallbackTranscript === "string"
               ? req.body.fallbackTranscript
               : undefined;
+          const strategyParsed = AnalysisStrategySchema.safeParse(
+            req.body?.strategy
+          );
+          const plan = resolveExecutionPlan(
+            strategyParsed.success ? strategyParsed.data : undefined
+          );
 
           // Privacy rule: never log audio bytes or transcribed text
           const result = await analyzeAudioRequest(
             file.buffer,
             file.mimetype,
-            adapter,
+            plan.primary,
             {
               fileName: file.originalname,
               fallbackTranscript,
               maxTranscriptChars: maxRequestChars,
-              fallbackAdapter,
+              strategy: plan.strategy,
+              fallbackAdapter: plan.fallback,
+              geminiAdapter: plan.gemini,
             }
           );
           res.status(200).json(result);
@@ -229,11 +284,19 @@ export function createApp(config: AppConfig = {}) {
           return;
         }
 
+        const plan = resolveExecutionPlan(parsed.data.strategy);
+
         // Privacy rule: never log req.body.text or client wording
-        const result = await analyzeClientRequest(parsed.data.text, adapter, {
-          sourceType: "text",
-          fallbackAdapter,
-        });
+        const result = await analyzeClientRequest(
+          parsed.data.text,
+          plan.primary,
+          {
+            sourceType: "text",
+            strategy: plan.strategy,
+            fallbackAdapter: plan.fallback,
+            geminiAdapter: plan.gemini,
+          }
+        );
         res.status(200).json(result);
       } catch (error) {
         if (error instanceof MalformedModelOutputError) {

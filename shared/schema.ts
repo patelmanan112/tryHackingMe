@@ -265,6 +265,13 @@ export type AnalyzedBrief = z.infer<typeof AnalyzedBriefSchema>;
 export const MAX_REQUEST_CHARS_DEFAULT = 10000;
 export const MAX_AUDIO_BYTES_DEFAULT = 10 * 1024 * 1024; // 10 MB
 
+export const AnalysisStrategySchema = z.enum([
+  "local-first",
+  "gemini-first",
+  "local-only",
+]);
+export type AnalysisStrategy = z.infer<typeof AnalysisStrategySchema>;
+
 export function createAnalyzeInputSchema(maxChars = MAX_REQUEST_CHARS_DEFAULT) {
   return z.object({
     text: z
@@ -276,6 +283,7 @@ export function createAnalyzeInputSchema(maxChars = MAX_REQUEST_CHARS_DEFAULT) {
       .refine((val) => val.length <= maxChars, {
         message: `Request exceeds the ${maxChars.toLocaleString()} character limit.`,
       }),
+    strategy: AnalysisStrategySchema.optional(),
   });
 }
 

@@ -9,6 +9,7 @@ import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
 import {
   AnalyzedBriefSchema,
   MAX_REQUEST_CHARS_DEFAULT,
+  type AnalysisStrategy,
   type AnalyzedBrief,
 } from "../../../shared/schema.js";
 import type { EditableBriefState } from "../utils/formatCopy.js";
@@ -41,6 +42,8 @@ export type BackendStatus = "checking" | "ready" | "waking" | "offline";
 
 interface BriefSessionContextValue {
   provider: ProviderPublicInfo;
+  strategy: AnalysisStrategy;
+  setStrategy: (strategy: AnalysisStrategy) => void;
   backendStatus: BackendStatus;
   history: ProjectHistoryEntry[];
   activeProjectId: string | null;
@@ -118,6 +121,7 @@ async function parseAnalyzeApiResponse(
 
 export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<ProviderPublicInfo>(getInitialProvider);
+  const [strategy, setStrategy] = useState<AnalysisStrategy>("local-first");
   const [backendStatus, setBackendStatus] = useState<BackendStatus>("checking");
   const [history, setHistory] = useState<ProjectHistoryEntry[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -181,7 +185,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       const response = await fetch(ANALYZE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: normalized }),
+        body: JSON.stringify({ text: normalized, strategy }),
       });
 
       const result = await parseAnalyzeApiResponse(response);
@@ -224,6 +228,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     try {
       const formData = new FormData();
       formData.append("audio", audioFile);
+      formData.append("strategy", strategy);
       if (fallbackTranscript) {
         formData.append("fallbackTranscript", fallbackTranscript);
       }
@@ -291,7 +296,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       const response = await fetch(ANALYZE_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: combinedText }),
+        body: JSON.stringify({ text: combinedText, strategy }),
       });
 
       const result = await parseAnalyzeApiResponse(response);
@@ -354,6 +359,8 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     <BriefSessionContext.Provider
       value={{
         provider,
+        strategy,
+        setStrategy,
         backendStatus,
         history,
         activeProjectId,

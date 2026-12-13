@@ -403,4 +403,85 @@ describe("POST /api/analyze", () => {
     expect(health.body.ok).toBe(true);
     expect(health.body.service).toBe("BriefReady API");
   });
+
+  it("supports local-first strategy: uses local when clear and escalates to Gemini when local cannot confirm scope", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let geminiCalls = 0;
+
+    const fakeGeminiAdapter: LlmAdapter = {
+      info: getProviderPublicInfo("gemini"),
+      async extractFindings(text) {
+        geminiCalls += 1;
+        return JSON.stringify({
+          projectTitle: "Custom Acoustic Sensor Dashboard",
+          summary: "Bespoke IoT firmware workflow.",
+          findings: [
+            {
+              id: "f1",
+              category: "Deliverable",
+              status: "CONFIRMED",
+              quotes: [text.slice(0, 26)],
+              explanation: "Requested bespoke telemetry workflow.",
+              origin: "extracted",
+            },
+          ],
+          checklist: [
+            {
+              id: "c1",
+              title: "Scope telemetry workflow",
+              findingIds: ["f1"],
+              origin: "extracted",
+              completed: false,
+            },
+          ],
+          questions: [
+            {
+              id: "q1",
+              rank: 1,
+              question: "Which hardware telemetry protocol (MQTT or CoAP) will sensors emit?",
+              blockerLevel: "critical",
+              rationale: "Hardware protocol dictates ingestion gateway.",
+              findingId: "f1",
+              origin: "extracted",
+            },
+          ],
+        });
+      },
+    };
+
+    const app = createApp({
+      adapter: new MockLlmAdapter(),
+      geminiAdapter: fakeGeminiAdapter,
+    });
+
+    // 1. Clear request handled cleanly by local without touching Gemini
+    const localOk = await request(app).post("/api/analyze").send({
+      text: "Build a website with a gallery ASAP.",
+      strategy: "local-first",
+    });
+    expect(localOk.status).toBe(200);
+    expect(localOk.body.provider.id).toBe("mock");
+    expect(geminiCalls).toBe(0);
+
+    // 2. Unusual phrasing where local cannot extract confirmed scope -> escalates to Gemini
+    const escalated = await request(app).post("/api/analyze").send({
+      text: "Need help shipping telemetry packet parsing over serial UART.",
+      strategy: "local-first",
+    });
+    expect(escalated.status).toBe(200);
+    expect(geminiCalls).toBe(1);
+    expect(escalated.body.provider.id).toBe("gemini");
+    expect(escalated.body.warnings[0]).toContain("Gemini-based");
+
+    // 3. local-only never touches Gemini even on unusual wording
+    const localOnly = await request(app).post("/api/analyze").send({
+      text: "Need help shipping telemetry packet parsing over serial UART.",
+      strategy: "local-only",
+    });
+    expect(localOnly.status).toBe(200);
+    expect(localOnly.body.provider.id).toBe("mock");
+    expect(geminiCalls).toBe(1);
+
+    warnSpy.mockRestore();
+  });
 });

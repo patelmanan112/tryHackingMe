@@ -2,7 +2,10 @@ import { motion } from "framer-motion";
 import { ArrowRight, Lock, Mic, MessageSquareText, Server } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MAX_REQUEST_CHARS_DEFAULT } from "../../../shared/schema.js";
+import {
+  MAX_REQUEST_CHARS_DEFAULT,
+  type AnalysisStrategy,
+} from "../../../shared/schema.js";
 import { AnalysisScanner } from "../components/AnalysisScanner.js";
 import { AudioIntakePanel } from "../components/AudioIntakePanel.js";
 import { useBriefSession } from "../context/BriefSessionContext.js";
@@ -58,12 +61,39 @@ const STATUS_RULES = [
   },
 ];
 
+const STRATEGY_OPTIONS: Array<{
+  id: AnalysisStrategy;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: "local-first",
+    label: "Local → Gemini",
+    description:
+      "Tries Local Server (+ Whisper) first; if local cannot confirm scope or fails, automatically escalates to Google Gemini API.",
+  },
+  {
+    id: "gemini-first",
+    label: "Gemini → Local",
+    description:
+      "Tries Google Gemini API first; automatically falls back to Local Server (+ Whisper) if Gemini returns 503 or an error.",
+  },
+  {
+    id: "local-only",
+    label: "Local only",
+    description:
+      "Runs 100% locally on the server with Whisper STT and heuristic rules. Zero data leaves the server.",
+  },
+];
+
 const easeOutExpo = [0.22, 1, 0.36, 1] as const;
 
 export function IntakePage() {
   const navigate = useNavigate();
   const {
     provider,
+    strategy,
+    setStrategy,
     backendStatus,
     isLoading,
     errorMessage,
@@ -71,6 +101,15 @@ export function IntakePage() {
     analyzeText,
     analyzeAudio,
   } = useBriefSession();
+
+  const activeStrategyInfo =
+    STRATEGY_OPTIONS.find((opt) => opt.id === strategy) ?? STRATEGY_OPTIONS[0]!;
+  const scannerProviderLabel =
+    strategy === "local-first"
+      ? "Local Server → Gemini"
+      : strategy === "local-only"
+        ? "Local Server (Offline)"
+        : provider.name;
 
   const [intakeMode, setIntakeMode] = useState<"text" | "audio">("text");
   const [inputText, setInputText] = useState("");
@@ -304,6 +343,36 @@ export function IntakePage() {
               </div>
             </div>
 
+            {/* Analysis Engine Strategy Bar (same across Text and Audio modes) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1B16]/[0.08] bg-[#FDFBF7] px-5 py-2.5">
+              <span className="text-[12px] text-[#7B7266]">Engine</span>
+              <div
+                role="group"
+                aria-label="Analysis engine strategy"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {STRATEGY_OPTIONS.map((opt) => {
+                  const selected = strategy === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={isLoading}
+                      aria-pressed={selected}
+                      onClick={() => setStrategy(opt.id)}
+                      className={`h-8 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors duration-150 ${
+                        selected
+                          ? "bg-[#1D4ED8] text-[#FDFBF7]"
+                          : "border border-[#1F1B16]/12 bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Locked minimum height prevents UI frame jumping between Text & Call modes */}
             <div className="flex min-h-[428px] flex-col">
               {intakeMode === "audio" ? (
@@ -312,7 +381,10 @@ export function IntakePage() {
                   onAnalyzeAudio={handleAudioSubmit}
                   scanner={
                     isLoading ? (
-                      <AnalysisScanner mode="audio" providerName={provider.name} />
+                      <AnalysisScanner
+                        mode="audio"
+                        providerName={scannerProviderLabel}
+                      />
                     ) : null
                   }
                   errorBanner={
@@ -395,7 +467,10 @@ export function IntakePage() {
                       </div>
 
                       {isLoading && (
-                        <AnalysisScanner mode="text" providerName={provider.name} />
+                        <AnalysisScanner
+                          mode="text"
+                          providerName={scannerProviderLabel}
+                        />
                       )}
 
                       {errorMessage && (
@@ -458,10 +533,10 @@ export function IntakePage() {
                   className="text-[#5E554A]"
                   aria-hidden="true"
                 />
-                <span>Provider: {provider.name}</span>
+                <span>Engine: {activeStrategyInfo.label}</span>
               </div>
               <p className="mt-1 leading-relaxed text-[#5E554A]">
-                {provider.retentionNotice}
+                {activeStrategyInfo.description}
               </p>
             </div>
           </div>

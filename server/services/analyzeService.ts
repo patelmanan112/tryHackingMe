@@ -2,6 +2,7 @@ import {
   AnalyzedBriefSchema,
   MAX_REQUEST_CHARS_DEFAULT,
   RawLlmExtractionSchema,
+  type AnalysisStrategy,
   type AnalyzedBrief,
   type RawLlmExtraction,
   type SourceType,
@@ -79,6 +80,29 @@ function summarizeProviderFailure(error: unknown): string {
   return "Upstream provider temporarily unavailable";
 }
 
+function getLocalEscalationReason(brief: AnalyzedBrief): string | null {
+  const confirmedCount = brief.findings.filter(
+    (f) => f.status === "CONFIRMED"
+  ).length;
+  if (confirmedCount === 0) {
+    return "Local model could not confirm concrete deliverables from this wording";
+  }
+  if (
+    brief.findings.some(
+      (f) => f.category === "Core Deliverable" && f.status === "UNCLEAR"
+    )
+  ) {
+    return "Local model hit its fallback rule on unusual phrasing";
+  }
+  if (
+    brief.questions.length === 0 &&
+    brief.findings.some((f) => f.status !== "MISSING")
+  ) {
+    return "Local model produced no clarifying questions";
+  }
+  return null;
+}
+
 async function runExtractionWithAdapter(
   inputText: string,
   adapter: LlmAdapter,
@@ -132,9 +156,67 @@ export async function analyzeClientRequest(
   meta: {
     sourceType?: SourceType;
     transcript?: string;
+    strategy?: AnalysisStrategy;
     fallbackAdapter?: LlmAdapter;
+    geminiAdapter?: LlmAdapter;
   } = {}
 ): Promise<AnalyzedBrief> {
+  // Strategy 1: Local model first -> escalate to Gemini if local fails or can't extract clear scope
+  if (meta.strategy === "local-first") {
+    let localBrief: AnalyzedBrief | null = null;
+    let escalationReason: string | null = null;
+
+    try {
+      localBrief = await runExtractionWithAdapter(inputText, adapter, meta);
+      escalationReason = getLocalEscalationReason(localBrief);
+      if (!escalationReason) {
+        return localBrief;
+      }
+    } catch (error) {
+      escalationReason = summarizeProviderFailure(error);
+    }
+
+    const gemini = meta.geminiAdapter;
+    if (!gemini) {
+      if (localBrief) return localBrief;
+      throw new ProviderUpstreamError(
+        `Local model failed (${escalationReason}) and no Gemini backup is configured.`,
+        502
+      );
+    }
+
+    console.warn(
+      `[analyze] local_escalate_to_gemini primary=${adapter.info.id} target=${gemini.info.id}`
+    );
+
+    try {
+      const geminiBrief = await runExtractionWithAdapter(
+        inputText,
+        gemini,
+        meta
+      );
+      return AnalyzedBriefSchema.parse({
+        ...geminiBrief,
+        warnings: [
+          `Local server checked first (${escalationReason}), so this request escalated to ${gemini.info.name}. This response is Gemini-based.`,
+          ...geminiBrief.warnings,
+        ],
+      });
+    } catch (geminiError) {
+      if (localBrief) {
+        return AnalyzedBriefSchema.parse({
+          ...localBrief,
+          warnings: [
+            `Tried local server first (${escalationReason}); ${gemini.info.name} escalation was unavailable (${summarizeProviderFailure(geminiError)}), so returning local server analysis.`,
+            ...localBrief.warnings,
+          ],
+        });
+      }
+      throw geminiError;
+    }
+  }
+
+  // Strategy 2 & Default: Run primary adapter, fall back to local adapter on upstream/config/malformed failure
   try {
     return await runExtractionWithAdapter(inputText, adapter, meta);
   } catch (error) {
@@ -174,7 +256,9 @@ export async function analyzeAudioRequest(
   adapter: LlmAdapter,
   options?: TranscribeOptions & {
     maxTranscriptChars?: number;
+    strategy?: AnalysisStrategy;
     fallbackAdapter?: LlmAdapter;
+    geminiAdapter?: LlmAdapter;
   }
 ): Promise<AnalyzedBrief> {
   if (!adapter.transcribeAudio) {
@@ -186,28 +270,43 @@ export async function analyzeAudioRequest(
 
   let rawTranscript: string;
   let activeAdapter = adapter;
-  let transcriptionFallbackNotice: string | null = null;
+  let transcriptionNotice: string | null = null;
+  let transcriptionUsedGemini = false;
 
   try {
     rawTranscript = await adapter.transcribeAudio(audioBuffer, mimeType, options);
   } catch (error) {
-    const fallback = options?.fallbackAdapter;
-    if (
-      !fallback ||
-      !fallback.transcribeAudio ||
-      !isFallbackEligibleError(error)
-    ) {
-      throw error;
+    if (options?.strategy === "local-first" && options.geminiAdapter?.transcribeAudio) {
+      console.warn(
+        `[analyze] local_audio_escalate_to_gemini primary=${adapter.info.id} target=${options.geminiAdapter.info.id}`
+      );
+      rawTranscript = await options.geminiAdapter.transcribeAudio(
+        audioBuffer,
+        mimeType,
+        options
+      );
+      activeAdapter = options.geminiAdapter;
+      transcriptionUsedGemini = true;
+      transcriptionNotice = `Local Whisper could not transcribe this recording (${summarizeProviderFailure(error)}), so audio transcription escalated to ${options.geminiAdapter.info.name}.`;
+    } else {
+      const fallback = options?.fallbackAdapter;
+      if (
+        !fallback ||
+        !fallback.transcribeAudio ||
+        !isFallbackEligibleError(error)
+      ) {
+        throw error;
+      }
+
+      console.warn(
+        `[analyze] audio_fallback_activated primary=${adapter.info.id} fallback=${fallback.info.id}`
+      );
+
+      rawTranscript = await fallback.transcribeAudio(audioBuffer, mimeType, options);
+      activeAdapter = fallback;
+      const reason = summarizeProviderFailure(error);
+      transcriptionNotice = `This response was generated by the local server, not by Gemini (${adapter.info.name} audio returned: ${reason}). Used local Whisper transcription and local question generation.`;
     }
-
-    console.warn(
-      `[analyze] audio_fallback_activated primary=${adapter.info.id} fallback=${fallback.info.id}`
-    );
-
-    rawTranscript = await fallback.transcribeAudio(audioBuffer, mimeType, options);
-    activeAdapter = fallback;
-    const reason = summarizeProviderFailure(error);
-    transcriptionFallbackNotice = `This response was generated by the local server, not by Gemini (${adapter.info.name} audio returned: ${reason}). Used local Whisper transcription and local question generation.`;
   }
 
   const normalized = rawTranscript.replace(/\r\n/g, "\n").trim();
@@ -226,16 +325,24 @@ export async function analyzeAudioRequest(
   const brief = await analyzeClientRequest(boundedTranscript, activeAdapter, {
     sourceType: "audio",
     transcript: boundedTranscript,
+    strategy: transcriptionUsedGemini ? "gemini-first" : options?.strategy,
     fallbackAdapter:
-      activeAdapter === adapter ? options?.fallbackAdapter : undefined,
+      transcriptionUsedGemini
+        ? adapter
+        : activeAdapter === adapter
+          ? options?.fallbackAdapter
+          : undefined,
+    geminiAdapter: options?.geminiAdapter,
   });
 
-  if (transcriptionFallbackNotice) {
-    brief.warnings.unshift(transcriptionFallbackNotice);
-    brief.provider = {
-      ...activeAdapter.info,
-      name: `Local Analyzer (Fallback from ${adapter.info.name})`,
-    };
+  if (transcriptionNotice) {
+    brief.warnings.unshift(transcriptionNotice);
+    if (!transcriptionUsedGemini && activeAdapter !== adapter) {
+      brief.provider = {
+        ...activeAdapter.info,
+        name: `Local Analyzer (Fallback from ${adapter.info.name})`,
+      };
+    }
   }
 
   if (normalized.length > maxChars) {
