@@ -103,6 +103,7 @@ describe("Quote Highlighting & Copy Formatters", () => {
           origin: "user",
         },
       ],
+      contradictions: [],
       milestones: [
         {
           id: "ms1",

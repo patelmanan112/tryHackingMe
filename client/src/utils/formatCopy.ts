@@ -2,6 +2,7 @@ import {
   MISSING_EVIDENCE_PLACEHOLDER,
   type AnalyzedBrief,
   type ChecklistItem,
+  type ContradictionFlag,
   type Finding,
   type ManualVerificationItem,
   type RankedQuestion,
@@ -35,6 +36,7 @@ export interface EditableBriefState {
   questions: RankedQuestion[];
   upcomingQuestions: UpcomingQuestion[];
   manualVerifications: ManualVerificationItem[];
+  contradictions: ContradictionFlag[];
   milestones: MilestonePlanItem[];
   exclusions: ExclusionItem[];
 }
@@ -199,6 +201,16 @@ export function formatBriefAsMarkdown(
     lines.push("", "## Explicit Out-of-Scope Exclusions *(User-added — confirm with client)*");
     for (const ex of brief.exclusions) {
       lines.push(`- **Excluded:** ${ex.label} — *${ex.rationale}*`);
+    }
+  }
+
+  if (brief.contradictions.length > 0) {
+    lines.push("", "## Contradictions & Hidden Risks");
+    for (const c of brief.contradictions) {
+      const qStr = c.quotes.map((q) => `"${q}"`).join(" vs. ");
+      lines.push(
+        `- **[${c.severity.toUpperCase()}] ${c.title}** (${c.category}): ${c.explanation} *(Quotes: ${qStr})* — *Mitigation: ${c.recommendation}*`
+      );
     }
   }
 

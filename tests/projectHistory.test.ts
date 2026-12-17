@@ -52,6 +52,7 @@ function makeAnalyzedBrief(overrides: Partial<AnalyzedBrief> = {}): AnalyzedBrie
     ],
     upcomingQuestions: [],
     manualVerifications: [],
+    contradictions: [],
     sourceType: "text",
     isDraft: true,
     requiresManualReview: true,

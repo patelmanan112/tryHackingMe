@@ -38,6 +38,8 @@ interface SpeechRecognitionLike {
 
 const DEMO_CALL_URL = "/demo/motorcycle-shop-call.wav";
 const DEMO_CALL_FILENAME = "motorcycle-shop-call.wav";
+const DEMO_CALL_FALLBACK_TRANSCRIPT =
+  "Hi, I'm looking to get a website built for my motorcycle business, and I need it ready within the next two months. Our biggest selling point is that we're a 24/7 shop. Whether a rider needs emergency roadside help, late night repairs, routine servicing, or spare parts, we're always open. I want the site to highlight that round-the-clock availability right on the homepage. Ideally, it should showcase our services and bikes, include an easy booking form, and have a quick call button for emergencies.";
 
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -124,6 +126,7 @@ export function AudioIntakePanel({
         type: blob.type || "audio/wav",
       });
       assignAudioFile(demoFile);
+      setLiveCaption(DEMO_CALL_FALLBACK_TRANSCRIPT);
     } catch {
       setAudioError("Could not load the demo audio clip.");
     } finally {
@@ -403,6 +406,20 @@ export function AudioIntakePanel({
                 </button>
               </div>
               <audio controls src={previewUrl} className="w-full" />
+              <details className="mt-3 rounded-[8px] border border-[#1F1B16]/10 bg-[#FDFBF7] px-3 py-2 text-[12px]">
+                <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
+                  Optional backup transcript / call notes{" "}
+                  {liveCaption ? "(attached)" : "(recommended if server Whisper is offline)"}
+                </summary>
+                <textarea
+                  rows={2}
+                  value={liveCaption}
+                  onChange={(e) => setLiveCaption(e.target.value)}
+                  disabled={isLoading}
+                  placeholder="Automatically filled from browser speech preview or demo clip; add fallback notes if needed."
+                  className="mt-2 w-full rounded-[6px] border border-[#1F1B16]/12 bg-white px-2.5 py-1.5 text-[12px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </details>
             </div>
           ) : (
             <div className="flex min-h-[84px] items-center justify-between rounded-[8px] border border-dashed border-[#1F1B16]/15 bg-[#F7F4EE]/70 px-4 py-3 text-[13px] text-[#7B7266]">

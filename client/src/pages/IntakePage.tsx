@@ -23,6 +23,10 @@ const SAMPLE_REQUESTS = [
     label: "Real estate + AI chatbot",
     text: "Create a real estate listing portal with map search and an AI chatbot on WordPress or React. Target launch by 2026-12-20.",
   },
+  {
+    label: "Contradictory thread (risks)",
+    text: "[Initial Request]\nWe need a simple website with a gallery and booking form in two months on a tight budget.\n\n[Follow-up #1]\nActually we also need multi-vendor marketplace payouts with Stripe Connect, HIPAA compliance, and two-way ERP sync ready by Friday.",
+  },
 ];
 
 const WORKFLOW_STEPS = [

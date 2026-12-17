@@ -1,5 +1,6 @@
 import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
 import type { AnalyzedBrief, SourceType } from "../../../shared/schema.js";
+import type { ScopeDiffEntry } from "./clarificationLink.js";
 import type { EditableBriefState } from "./formatCopy.js";
 
 export interface ProjectMessage {
@@ -22,6 +23,7 @@ export interface ProjectHistoryEntry {
   warnings: string[];
   provider: ProviderPublicInfo;
   brief: EditableBriefState;
+  scopeDiffs?: ScopeDiffEntry[];
 }
 
 export function composeProjectThreadText(
@@ -50,6 +52,7 @@ export function briefStateFromAnalysis(
     questions: validated.questions,
     upcomingQuestions: validated.upcomingQuestions,
     manualVerifications: validated.manualVerifications,
+    contradictions: validated.contradictions ?? [],
     milestones: [],
     exclusions: [],
   };
@@ -136,6 +139,7 @@ export function appendFollowUpToEntry(params: {
     warnings: params.validated.warnings,
     provider: params.validated.provider,
     brief: nextBrief,
+    scopeDiffs: params.entry.scopeDiffs,
     messages: [
       ...params.entry.messages,
       {

@@ -1,11 +1,12 @@
 import { X } from "lucide-react";
-import type { Finding, SourceType } from "../../../shared/schema.js";
+import type { ContradictionFlag, Finding, SourceType } from "../../../shared/schema.js";
 import { buildHighlightedSegments } from "../utils/highlightQuotes.js";
 
 interface HighlightableRequestProps {
   originalText: string;
   sourceType?: SourceType;
   selectedFinding: Finding | null;
+  selectedContradiction?: ContradictionFlag | null;
   onClearSelection: () => void;
 }
 
@@ -13,11 +14,15 @@ export function HighlightableRequest({
   originalText,
   sourceType = "text",
   selectedFinding,
+  selectedContradiction = null,
   onClearSelection,
 }: HighlightableRequestProps) {
-  const activeQuotes = selectedFinding?.quotes ?? [];
+  const activeQuotes = selectedContradiction
+    ? selectedContradiction.quotes
+    : (selectedFinding?.quotes ?? []);
   const segments = buildHighlightedSegments(originalText, activeQuotes);
   const matchCount = segments.filter((s) => s.highlighted).length;
+  const hasSelection = Boolean(selectedContradiction || selectedFinding);
 
   return (
     <section
@@ -43,7 +48,7 @@ export function HighlightableRequest({
           <span className="font-mono text-[12px] text-[#7B7266]">
             {originalText.length} chars
           </span>
-          {selectedFinding && (
+          {hasSelection && (
             <button
               type="button"
               onClick={onClearSelection}
@@ -60,7 +65,15 @@ export function HighlightableRequest({
         aria-live="polite"
         className="border-b border-[#1F1B16]/[0.08] bg-[#FDFBF7] px-4 py-2.5 text-[13px] text-[#5E554A]"
       >
-        {selectedFinding ? (
+        {selectedContradiction ? (
+          <span>
+            Highlighting{" "}
+            <span className="font-medium text-[#1F1B16]">
+              {matchCount} conflicting quote{matchCount === 1 ? "" : "s"}
+            </span>{" "}
+            for Risk Flag ({selectedContradiction.category})
+          </span>
+        ) : selectedFinding ? (
           selectedFinding.status === "MISSING" ? (
             <span>
               <span className="font-mono font-medium text-[#1F1B16]">
@@ -91,7 +104,7 @@ export function HighlightableRequest({
         {segments.map((segment, index) =>
           segment.highlighted ? (
             <mark
-              key={`${selectedFinding?.id ?? "none"}-${index}`}
+              key={`${selectedContradiction?.id ?? selectedFinding?.id ?? "none"}-${index}`}
               className="quote-highlight-mark font-medium"
             >
               {segment.text}
