@@ -93,19 +93,19 @@ const STRATEGY_OPTIONS: Array<{
     id: "local-first",
     label: "Local → Gemini",
     description:
-      "Tries Local Server (+ Whisper) first; if local cannot confirm scope or fails, automatically escalates to Google Gemini API.",
+      "Tries Local Server (+ Whisper) first; if local cannot confirm scope or fails, sends request text or audio to Google Gemini API.",
   },
   {
     id: "gemini-first",
     label: "Gemini → Local",
     description:
-      "Tries Google Gemini API first; automatically falls back to Local Server (+ Whisper) if Gemini returns 503 or an error.",
+      "Sends request text or audio to Google Gemini API first; falls back to Local Server (+ Whisper) if Gemini returns 503 or an error.",
   },
   {
     id: "local-only",
     label: "Local only",
     description:
-      "Runs 100% locally on the server with Whisper STT and heuristic rules. Zero data leaves the server.",
+      "Runs 100% locally on the server with Whisper STT and heuristic rules. Live mic captions are disabled so no audio goes to browser speech vendors.",
   },
 ];
 
@@ -221,10 +221,10 @@ export function IntakePage() {
             </div>
             <div className="pl-4">
               <p className="font-mono text-[24px] font-medium leading-none text-[#1F1B16]">
-                0 stored
+                No server DB
               </p>
               <p className="mt-1.5 text-[13px] text-[#5E554A]">
-                In-memory only
+                Signed-in &amp; demo briefs save in browser
               </p>
             </div>
           </div>
@@ -401,6 +401,7 @@ export function IntakePage() {
               {intakeMode === "audio" ? (
                 <AudioIntakePanel
                   isLoading={isLoading}
+                  disableLiveCaptions={strategy === "local-only"}
                   onAnalyzeAudio={handleAudioSubmit}
                   scanner={
                     isLoading ? (
@@ -544,8 +545,11 @@ export function IntakePage() {
                 <span>Remove passwords and secrets</span>
               </div>
               <p className="mt-1 leading-relaxed text-[#5E554A]">
-                Strip tokens and private details before submitting. Nothing is
-                logged or persisted.
+                Strip tokens and private details before submitting. Guest briefs
+                stay in memory; signed-in and demo projects are saved in this
+                browser. Gemini engines send text or audio to Google, and live
+                mic captions (disabled in Local only mode) use your browser
+                vendor&apos;s speech service.
               </p>
             </div>
             <div role="note" className="paper-card rounded-[12px] p-4 text-[13px]">
