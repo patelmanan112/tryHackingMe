@@ -24,6 +24,7 @@ export interface ProjectHistoryEntry {
   provider: ProviderPublicInfo;
   brief: EditableBriefState;
   scopeDiffs?: ScopeDiffEntry[];
+  appliedReplyIds?: string[];
 }
 
 export function composeProjectThreadText(

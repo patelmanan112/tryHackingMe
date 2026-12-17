@@ -14,7 +14,7 @@ import {
 } from "../../../shared/schema.js";
 import {
   applyClarificationReplyToBrief,
-  parseClarificationReplyInput,
+  parseClarificationReplyFlexible,
   type ClientClarificationReply,
 } from "../utils/clarificationLink.js";
 import type { EditableBriefState } from "../utils/formatCopy.js";
@@ -26,12 +26,16 @@ import {
   type ProjectHistoryEntry,
 } from "../utils/projectHistory.js";
 
-const SESSION_HISTORY_KEY = "briefready_session_history_v1";
+const BROWSER_HISTORY_KEY = "briefready_browser_projects_v1";
+export const CLARIFY_CHANNEL_NAME = "briefready_clarify";
+export const PENDING_REPLY_PREFIX = "briefready_pending_reply_";
 
 function loadSessionHistory(): ProjectHistoryEntry[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
+    const raw =
+      window.localStorage.getItem(BROWSER_HISTORY_KEY) ??
+      window.sessionStorage.getItem("briefready_session_history_v1");
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as ProjectHistoryEntry[]) : [];
@@ -158,11 +162,125 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.sessionStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(history));
+      window.localStorage.setItem(BROWSER_HISTORY_KEY, JSON.stringify(history));
     } catch {
       // Ignore storage quota errors cleanly
     }
   }, [history]);
+
+  // Listen for cross-tab Client Clarification submissions in real time
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const applyIncomingReply = (pid: string, reply: ClientClarificationReply) => {
+      if (!pid || !reply) return;
+      const key =
+        reply.replyId ?? `${reply.respondedAt}_${reply.clientName ?? ""}`;
+
+      setHistory((prev) => {
+        const target = prev.find((e) => e.id === pid);
+        if (!target) return prev;
+        if (target.appliedReplyIds?.includes(key)) return prev;
+
+        const hasContent =
+          reply.answers.some((a) => a.answer.trim().length > 0) ||
+          Boolean(reply.extraNotes?.trim());
+        if (!hasContent) return prev;
+
+        const now = new Date().toISOString();
+        const { nextBrief, diff, replyMessageText } = applyClarificationReplyToBrief({
+          prevBrief: target.brief,
+          reply,
+          nowIso: now,
+        });
+
+        const msgIndex = target.messages.length;
+        const nextMessages = replyMessageText
+          ? [
+              ...target.messages,
+              {
+                id: `msg_${msgIndex + 1}`,
+                label: "Client Clarification",
+                sourceType: "text" as const,
+                text: replyMessageText,
+                timestamp: now,
+                ...countStatuses(nextBrief),
+              },
+            ]
+          : target.messages;
+
+        const combinedText = composeProjectThreadText(
+          nextMessages.map((m) => ({ label: m.label, text: m.text }))
+        );
+
+        return prev.map((entry) =>
+          entry.id === pid
+            ? {
+                ...entry,
+                updatedAt: now,
+                submittedText: combinedText,
+                messages: nextMessages,
+                brief: nextBrief,
+                scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
+                appliedReplyIds: [...(entry.appliedReplyIds ?? []), key],
+              }
+            : entry
+        );
+      });
+
+      try {
+        window.localStorage.removeItem(`${PENDING_REPLY_PREFIX}${pid}`);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+
+    // Consume any pending replies submitted while this tab wasn't mounted
+    try {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const storageKey = window.localStorage.key(i);
+        if (storageKey && storageKey.startsWith(PENDING_REPLY_PREFIX)) {
+          const pid = storageKey.slice(PENDING_REPLY_PREFIX.length);
+          const rawVal = window.localStorage.getItem(storageKey);
+          if (rawVal) {
+            const parsed = JSON.parse(rawVal) as ClientClarificationReply;
+            applyIncomingReply(pid, parsed);
+          }
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (!ev.key || !ev.key.startsWith(PENDING_REPLY_PREFIX) || !ev.newValue) {
+        return;
+      }
+      try {
+        const pid = ev.key.slice(PENDING_REPLY_PREFIX.length);
+        const parsed = JSON.parse(ev.newValue) as ClientClarificationReply;
+        applyIncomingReply(pid, parsed);
+      } catch {
+        // Ignore malformed storage payload
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel(CLARIFY_CHANNEL_NAME);
+      channel.onmessage = (ev: MessageEvent<{ type?: string; pid?: string; reply?: ClientClarificationReply }>) => {
+        if (ev.data?.type === "clarify_reply" && ev.data.pid && ev.data.reply) {
+          applyIncomingReply(ev.data.pid, ev.data.reply);
+        }
+      };
+    }
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      channel?.close();
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -393,14 +511,24 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
     const parsed =
       typeof rawOrReply === "string"
-        ? parseClarificationReplyInput(rawOrReply)
+        ? parseClarificationReplyFlexible(
+            rawOrReply,
+            target.brief.questions,
+            target.brief.projectTitle
+          )
         : rawOrReply;
     if (!parsed) {
       return {
         ok: false,
         error:
-          "Invalid clarification reply format. Paste the BRIEFREADY_REPLY_V1 token, JSON, or return link.",
+          "Could not read client answers. Paste the return URL, token, JSON, or one answer per line.",
       };
+    }
+
+    const replyKey =
+      parsed.replyId ?? `${parsed.respondedAt}_${parsed.clientName ?? ""}`;
+    if (target.appliedReplyIds?.includes(replyKey)) {
+      return { ok: true };
     }
 
     const nonEmptyCount = parsed.answers.filter((a) => a.answer.trim().length > 0).length;
@@ -447,6 +575,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
               messages: nextMessages,
               brief: nextBrief,
               scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
+              appliedReplyIds: [...(entry.appliedReplyIds ?? []), replyKey],
             }
           : entry
       )

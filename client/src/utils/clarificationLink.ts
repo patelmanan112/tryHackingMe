@@ -25,6 +25,7 @@ export interface ClientClarificationAnswer {
 
 export interface ClientClarificationReply {
   v: 1;
+  replyId?: string;
   projectTitle: string;
   respondedAt: string;
   clientName?: string;
@@ -195,6 +196,50 @@ export function parseClarificationReplyInput(
   }
 
   return null;
+}
+
+export function parseClarificationReplyFlexible(
+  raw: string,
+  openQuestions: Array<{ id: string; rank: number; question: string; findingId?: string }>,
+  projectTitle: string
+): ClientClarificationReply | null {
+  const structured = parseClarificationReplyInput(raw);
+  if (structured) return structured;
+
+  const trimmed = raw.trim();
+  if (!trimmed || openQuestions.length === 0) return null;
+
+  // Support plain line-by-line answers (e.g. "1. Answer..." or one answer per line)
+  const lines = trimmed
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .filter((l) => !/^q\d*[:.\s]/i.test(l));
+
+  if (lines.length === 0) return null;
+
+  const answers: ClientClarificationAnswer[] = [];
+  for (let idx = 0; idx < lines.length && idx < openQuestions.length; idx++) {
+    const q = openQuestions[idx]!;
+    const cleaned = lines[idx]!.replace(/^(?:\d+[.)]\s*|A\d*[:.\s-]+)/i, "").trim();
+    if (!cleaned) continue;
+    answers.push({
+      questionId: q.id,
+      findingId: q.findingId,
+      question: q.question,
+      answer: cleaned,
+    });
+  }
+
+  if (answers.length === 0) return null;
+
+  return {
+    v: 1,
+    replyId: `manual_${Date.now()}`,
+    projectTitle,
+    respondedAt: new Date().toISOString(),
+    answers,
+  };
 }
 
 export function computeClarityPct(findings: Finding[]): number {

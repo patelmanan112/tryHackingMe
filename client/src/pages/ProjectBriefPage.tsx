@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type {
   BlockerLevel,
   Finding,
@@ -18,6 +18,7 @@ import { useBriefSession } from "../context/BriefSessionContext.js";
 
 export function ProjectBriefPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     history,
     provider,
@@ -52,6 +53,15 @@ export function ProjectBriefPage() {
       setSelectedContradictionId(null);
     }
   }, [entry, setActiveProjectId]);
+
+  const replyParam = searchParams.get("reply");
+  useEffect(() => {
+    if (!entry || !replyParam || typeof window === "undefined") return;
+    importClarificationReply(entry.id, window.location.href);
+    const next = new URLSearchParams(searchParams);
+    next.delete("reply");
+    setSearchParams(next, { replace: true });
+  }, [entry, replyParam, importClarificationReply, searchParams, setSearchParams]);
 
   if (!entry) {
     return (
@@ -188,6 +198,7 @@ export function ProjectBriefPage() {
           />
 
           <ScopeDiffPanel
+            projectId={entry.id}
             brief={brief}
             scopeDiffs={entry.scopeDiffs ?? []}
             onImportReply={(rawOrReply) =>

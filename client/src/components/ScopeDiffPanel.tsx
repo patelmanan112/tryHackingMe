@@ -16,6 +16,7 @@ import {
 import type { EditableBriefState } from "../utils/formatCopy.js";
 
 interface ScopeDiffPanelProps {
+  projectId: string;
   brief: EditableBriefState;
   scopeDiffs: ScopeDiffEntry[];
   onImportReply: (
@@ -24,6 +25,7 @@ interface ScopeDiffPanelProps {
 }
 
 export function ScopeDiffPanel({
+  projectId,
   brief,
   scopeDiffs,
   onImportReply,
@@ -36,8 +38,8 @@ export function ScopeDiffPanel({
 
   const sharePath = useMemo(() => {
     const token = encodeClarificationSnapshot(brief);
-    return `/clarify?d=${encodeURIComponent(token)}`;
-  }, [brief]);
+    return `/clarify?d=${encodeURIComponent(token)}&pid=${encodeURIComponent(projectId)}`;
+  }, [brief, projectId]);
 
   const fullShareUrl = useMemo(() => {
     if (typeof window === "undefined") return sharePath;
@@ -126,7 +128,7 @@ export function ScopeDiffPanel({
               Client Clarification Link & v1 → v2 Scope Diff
             </h2>
             <p className="text-[12px] text-[#5E554A]">
-              Share ranked questions with the client and import their replies to upgrade scope
+              Auto-syncs answers when the client submits in Client View · or paste answers manually
             </p>
           </div>
         </div>
@@ -188,14 +190,14 @@ export function ScopeDiffPanel({
               htmlFor="clarification-reply-input"
               className="block text-[12px] font-medium text-[#1F1B16]"
             >
-              Paste the client&apos;s BRIEFREADY_REPLY_V1 token, JSON, or return URL
+              Paste client&apos;s return URL, reply token, or plain answers (one per line matching #1, #2…)
             </label>
             <textarea
               id="clarification-reply-input"
               rows={3}
               value={replyInput}
               onChange={(e) => setReplyInput(e.target.value)}
-              placeholder="BRIEFREADY_REPLY_V1:..."
+              placeholder={"Target launch is 2027-01-20\nClient team provides final copy and photos"}
               className="w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 font-mono text-[12px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
             />
             <div className="flex justify-end gap-2">

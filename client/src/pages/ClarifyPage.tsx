@@ -1,6 +1,10 @@
-import { Check, Copy, FileCheck2, Link2, Send } from "lucide-react";
+import { ArrowRight, Check, Copy, FileCheck2, Link2, Send } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import {
+  CLARIFY_CHANNEL_NAME,
+  PENDING_REPLY_PREFIX,
+} from "../context/BriefSessionContext.js";
 import {
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
@@ -49,6 +53,7 @@ const SAMPLE_SNAPSHOT: ClarificationSnapshot = {
 export function ClarifyPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("d") ?? "";
+  const projectId = searchParams.get("pid") ?? "";
 
   const decoded = useMemo(() => decodeClarificationSnapshot(token), [token]);
   const snapshot = decoded ?? SAMPLE_SNAPSHOT;
@@ -58,13 +63,17 @@ export function ClarifyPage() {
   const [answersById, setAnswersById] = useState<Record<string, string>>({});
   const [extraNotes, setExtraNotes] = useState("");
   const [generatedReply, setGeneratedReply] = useState<string | null>(null);
+  const [returnPath, setReturnPath] = useState<string | null>(null);
   const [returnUrl, setReturnUrl] = useState<string | null>(null);
+  const [syncedConnected, setSyncedConnected] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const handleGenerateReply = (e: React.FormEvent) => {
     e.preventDefault();
+    const replyId = `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const reply: ClientClarificationReply = {
       v: 1,
+      replyId,
       projectTitle: snapshot.projectTitle,
       respondedAt: new Date().toISOString(),
       clientName: clientName.trim() || undefined,
@@ -80,8 +89,31 @@ export function ClarifyPage() {
     const block = encodeClarificationReplyBlock(reply);
     const replyToken = encodeClarificationReplyToken(reply);
     setGeneratedReply(block);
-    if (typeof window !== "undefined") {
-      setReturnUrl(`${window.location.origin}/?reply=${encodeURIComponent(replyToken)}`);
+
+    // Auto-connect answers directly back to the BriefReady workspace tab
+    if (projectId && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          `${PENDING_REPLY_PREFIX}${projectId}`,
+          JSON.stringify(reply)
+        );
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel(CLARIFY_CHANNEL_NAME);
+          ch.postMessage({ type: "clarify_reply", pid: projectId, reply });
+          ch.close();
+        }
+        setSyncedConnected(true);
+      } catch {
+        setSyncedConnected(false);
+      }
+
+      const nextPath = `/project/${encodeURIComponent(projectId)}?reply=${encodeURIComponent(replyToken)}`;
+      setReturnPath(nextPath);
+      setReturnUrl(`${window.location.origin}${nextPath}`);
+    } else if (typeof window !== "undefined") {
+      const fallbackUrl = `${window.location.origin}/?reply=${encodeURIComponent(replyToken)}`;
+      setReturnPath(null);
+      setReturnUrl(fallbackUrl);
     }
   };
 
@@ -247,45 +279,71 @@ export function ClarifyPage() {
           className="btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-5 text-[14px] font-medium sm:w-auto"
         >
           <Send size={15} aria-hidden="true" />
-          <span>Generate structured reply</span>
+          <span>{projectId ? "Submit & connect answers" : "Generate structured reply"}</span>
         </button>
       </form>
 
       {generatedReply && (
         <section className="paper-panel space-y-3 rounded-[16px] border-[#166534]/25 bg-[#F0FDF4]/60 p-6">
-          <h2 className="text-[16px] font-medium text-[#1F1B16]">
-            Clarification response ready
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[16px] font-medium text-[#1F1B16]">
+              {syncedConnected
+                ? "Answers connected to BriefReady!"
+                : "Clarification response ready"}
+            </h2>
+            {syncedConnected && (
+              <span className="rounded-[6px] border border-[#166534]/25 bg-white px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#166534]">
+                Synced automatically
+              </span>
+            )}
+          </div>
           <p className="text-[13px] text-[#5E554A]">
-            Copy this token and send it to your freelancer, or paste it into &ldquo;Import
-            client answers&rdquo; in BriefReady to compute the v1 → v2 scope diff.
+            {syncedConnected
+              ? "Your answers have already been sent to the open BriefReady workspace tab. You can switch back directly or click below to view the v1 → v2 Scope Diff."
+              : "Send the return link below back to your project lead so they can apply your answers with one click."}
           </p>
-          <textarea
-            readOnly
-            rows={3}
-            value={generatedReply}
-            className="w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 font-mono text-[11px] text-[#1F1B16]"
-          />
+
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void handleCopy(generatedReply)}
-              className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
-            >
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copied ? "Copied reply token" : "Copy reply token"}</span>
-            </button>
+            {returnPath && (
+              <Link
+                to={returnPath}
+                className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
+              >
+                <span>Open updated brief &amp; v1 → v2 diff</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            )}
             {returnUrl && (
               <button
                 type="button"
                 onClick={() => void handleCopy(returnUrl)}
-                className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
+                className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
               >
                 <Link2 size={14} />
-                <span>Copy return URL</span>
+                <span>{copied ? "Copied!" : "Copy 1-click return link"}</span>
               </button>
             )}
           </div>
+
+          <details className="rounded-[10px] border border-[#1F1B16]/12 bg-white/80 px-3.5 py-2.5 text-[12px]">
+            <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
+              Manual backup token (for cross-device paste)
+            </summary>
+            <textarea
+              readOnly
+              rows={2}
+              value={generatedReply}
+              className="mt-2 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 font-mono text-[11px] text-[#1F1B16]"
+            />
+            <button
+              type="button"
+              onClick={() => void handleCopy(generatedReply)}
+              className="btn-secondary mt-2 inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+              <span>{copied ? "Copied" : "Copy backup token"}</span>
+            </button>
+          </details>
         </section>
       )}
     </div>
