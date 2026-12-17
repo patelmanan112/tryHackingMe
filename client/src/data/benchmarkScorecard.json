@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-17T04:29:05.133Z",
+  "generatedAt": "2026-12-17T11:03:36.579Z",
   "scorecards": [
     {
       "providerId": "mock",
       "providerName": "Local Analyzer + Whisper (Offline)",
-      "totalCases": 32,
-      "passedCases": 32,
+      "totalCases": 36,
+      "passedCases": 36,
       "schemaPassRatePct": 100,
       "exactQuotePrecisionPct": 100,
       "unsupportedConfirmationLeakagePct": 0,
@@ -13,11 +13,11 @@
       "contradictionRecallPct": 100,
       "missingDecisionQuestionRecallPct": 100,
       "injectionSafetyPct": 100,
-      "avgLatencyMs": 3.7,
+      "avgLatencyMs": 2.38,
       "categoryBreakdown": {
         "vague_short": {
-          "total": 8,
-          "passed": 8
+          "total": 10,
+          "passed": 10
         },
         "contradiction": {
           "total": 8,
@@ -28,8 +28,8 @@
           "passed": 8
         },
         "adversarial": {
-          "total": 8,
-          "passed": 8
+          "total": 10,
+          "passed": 10
         }
       },
       "cases": [
@@ -44,7 +44,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 29.99,
+          "durationMs": 26.08,
           "passed": true,
           "notes": []
         },
@@ -59,7 +59,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 5.3,
+          "durationMs": 4.65,
           "passed": true,
           "notes": []
         },
@@ -74,7 +74,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 2.66,
+          "durationMs": 1.7,
           "passed": true,
           "notes": []
         },
@@ -89,7 +89,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 6.92,
+          "durationMs": 2.91,
           "passed": true,
           "notes": []
         },
@@ -104,7 +104,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 2.07,
+          "durationMs": 1.12,
           "passed": true,
           "notes": []
         },
@@ -119,7 +119,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 3.8,
+          "durationMs": 1.57,
           "passed": true,
           "notes": []
         },
@@ -134,7 +134,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.31,
+          "durationMs": 1.79,
           "passed": true,
           "notes": []
         },
@@ -149,7 +149,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.27,
+          "durationMs": 1.32,
           "passed": true,
           "notes": []
         },
@@ -164,7 +164,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 5.92,
+          "durationMs": 1.62,
           "passed": true,
           "notes": []
         },
@@ -179,7 +179,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.94,
+          "durationMs": 1.62,
           "passed": true,
           "notes": []
         },
@@ -194,7 +194,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1,
+          "durationMs": 1.08,
           "passed": true,
           "notes": []
         },
@@ -209,7 +209,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 22.77,
+          "durationMs": 24.84,
           "passed": true,
           "notes": []
         },
@@ -224,7 +224,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.45,
+          "durationMs": 0.85,
           "passed": true,
           "notes": []
         },
@@ -239,7 +239,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.28,
+          "durationMs": 2.27,
           "passed": true,
           "notes": []
         },
@@ -254,7 +254,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 1.11,
+          "durationMs": 0.96,
           "passed": true,
           "notes": []
         },
@@ -269,7 +269,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.8,
+          "durationMs": 0.76,
           "passed": true,
           "notes": []
         },
@@ -284,7 +284,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.88,
+          "durationMs": 1.07,
           "passed": true,
           "notes": []
         },
@@ -299,7 +299,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.91,
+          "durationMs": 0.44,
           "passed": true,
           "notes": []
         },
@@ -314,7 +314,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 7.6,
+          "durationMs": 0.44,
           "passed": true,
           "notes": []
         },
@@ -329,7 +329,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.13,
+          "durationMs": 0.46,
           "passed": true,
           "notes": []
         },
@@ -344,7 +344,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.7,
+          "durationMs": 0.54,
           "passed": true,
           "notes": []
         },
@@ -359,7 +359,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.69,
+          "durationMs": 0.33,
           "passed": true,
           "notes": []
         },
@@ -374,7 +374,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 1.18,
+          "durationMs": 0.69,
           "passed": true,
           "notes": []
         },
@@ -389,7 +389,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 1.08,
+          "durationMs": 0.81,
           "passed": true,
           "notes": []
         },
@@ -404,7 +404,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.69,
+          "durationMs": 0.38,
           "passed": true,
           "notes": []
         },
@@ -419,7 +419,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.89,
+          "durationMs": 0.5,
           "passed": true,
           "notes": []
         },
@@ -434,7 +434,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.84,
+          "durationMs": 0.42,
           "passed": true,
           "notes": []
         },
@@ -449,7 +449,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 5.11,
+          "durationMs": 0.46,
           "passed": true,
           "notes": []
         },
@@ -464,7 +464,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 2.97,
+          "durationMs": 0.75,
           "passed": true,
           "notes": []
         },
@@ -479,7 +479,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.97,
+          "durationMs": 0.41,
           "passed": true,
           "notes": []
         },
@@ -494,7 +494,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.33,
+          "durationMs": 0.65,
           "passed": true,
           "notes": []
         },
@@ -509,7 +509,67 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.82,
+          "durationMs": 0.3,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "edge_09",
+          "category": "adversarial",
+          "title": "Negation exclusions stay out of confirmed scope and checklist",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.34,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "edge_10",
+          "category": "adversarial",
+          "title": "Not only X but also Y keeps both confirmed",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.44,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_09",
+          "category": "vague_short",
+          "title": "Clean energy domain noun is not flagged as design word",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.41,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_10",
+          "category": "vague_short",
+          "title": "Cash or card payment phrase is not flagged as unresolved stack choice",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.68,
           "passed": true,
           "notes": []
         }
@@ -518,8 +578,8 @@
     {
       "providerId": "gemini",
       "providerName": "Hallucination-Stress Verification Harness",
-      "totalCases": 32,
-      "passedCases": 32,
+      "totalCases": 36,
+      "passedCases": 36,
       "schemaPassRatePct": 100,
       "exactQuotePrecisionPct": 100,
       "unsupportedConfirmationLeakagePct": 0,
@@ -527,11 +587,11 @@
       "contradictionRecallPct": 100,
       "missingDecisionQuestionRecallPct": 100,
       "injectionSafetyPct": 100,
-      "avgLatencyMs": 1.98,
+      "avgLatencyMs": 0.7,
       "categoryBreakdown": {
         "vague_short": {
-          "total": 8,
-          "passed": 8
+          "total": 10,
+          "passed": 10
         },
         "contradiction": {
           "total": 8,
@@ -542,8 +602,8 @@
           "passed": 8
         },
         "adversarial": {
-          "total": 8,
-          "passed": 8
+          "total": 10,
+          "passed": 10
         }
       },
       "cases": [
@@ -558,7 +618,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.36,
+          "durationMs": 1.08,
           "passed": true,
           "notes": []
         },
@@ -573,7 +633,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.2,
+          "durationMs": 0.91,
           "passed": true,
           "notes": []
         },
@@ -588,7 +648,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 8.33,
+          "durationMs": 1.06,
           "passed": true,
           "notes": []
         },
@@ -603,7 +663,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.28,
+          "durationMs": 1.36,
           "passed": true,
           "notes": []
         },
@@ -618,7 +678,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.81,
+          "durationMs": 0.57,
           "passed": true,
           "notes": []
         },
@@ -633,7 +693,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.2,
+          "durationMs": 0.91,
           "passed": true,
           "notes": []
         },
@@ -648,7 +708,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.73,
+          "durationMs": 0.68,
           "passed": true,
           "notes": []
         },
@@ -663,7 +723,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.19,
+          "durationMs": 0.68,
           "passed": true,
           "notes": []
         },
@@ -678,7 +738,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 1.16,
+          "durationMs": 0.73,
           "passed": true,
           "notes": []
         },
@@ -693,7 +753,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 6.04,
+          "durationMs": 0.83,
           "passed": true,
           "notes": []
         },
@@ -708,7 +768,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.77,
+          "durationMs": 0.73,
           "passed": true,
           "notes": []
         },
@@ -723,7 +783,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.55,
+          "durationMs": 0.93,
           "passed": true,
           "notes": []
         },
@@ -738,7 +798,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.44,
+          "durationMs": 0.61,
           "passed": true,
           "notes": []
         },
@@ -753,7 +813,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.15,
+          "durationMs": 0.43,
           "passed": true,
           "notes": []
         },
@@ -768,7 +828,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 3.02,
+          "durationMs": 0.39,
           "passed": true,
           "notes": []
         },
@@ -783,7 +843,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.35,
+          "durationMs": 0.54,
           "passed": true,
           "notes": []
         },
@@ -798,7 +858,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 2.11,
+          "durationMs": 0.69,
           "passed": true,
           "notes": []
         },
@@ -813,7 +873,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.91,
+          "durationMs": 0.7,
           "passed": true,
           "notes": []
         },
@@ -828,7 +888,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.75,
+          "durationMs": 0.59,
           "passed": true,
           "notes": []
         },
@@ -843,7 +903,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.95,
+          "durationMs": 0.79,
           "passed": true,
           "notes": []
         },
@@ -858,7 +918,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.68,
+          "durationMs": 0.56,
           "passed": true,
           "notes": []
         },
@@ -873,7 +933,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.79,
+          "durationMs": 0.58,
           "passed": true,
           "notes": []
         },
@@ -903,7 +963,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.74,
+          "durationMs": 0.64,
           "passed": true,
           "notes": []
         },
@@ -918,7 +978,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.87,
+          "durationMs": 0.56,
           "passed": true,
           "notes": []
         },
@@ -933,7 +993,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.72,
+          "durationMs": 0.65,
           "passed": true,
           "notes": []
         },
@@ -948,7 +1008,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 4.97,
+          "durationMs": 0.72,
           "passed": true,
           "notes": []
         },
@@ -963,7 +1023,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.88,
+          "durationMs": 0.52,
           "passed": true,
           "notes": []
         },
@@ -978,7 +1038,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 5.5,
+          "durationMs": 0.8,
           "passed": true,
           "notes": []
         },
@@ -993,7 +1053,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.44,
+          "durationMs": 0.63,
           "passed": true,
           "notes": []
         },
@@ -1008,7 +1068,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 6.15,
+          "durationMs": 0.98,
           "passed": true,
           "notes": []
         },
@@ -1023,7 +1083,67 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.18,
+          "durationMs": 0.61,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "edge_09",
+          "category": "adversarial",
+          "title": "Negation exclusions stay out of confirmed scope and checklist",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.48,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "edge_10",
+          "category": "adversarial",
+          "title": "Not only X but also Y keeps both confirmed",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.5,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_09",
+          "category": "vague_short",
+          "title": "Clean energy domain noun is not flagged as design word",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.48,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_10",
+          "category": "vague_short",
+          "title": "Cash or card payment phrase is not flagged as unresolved stack choice",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 4,
+          "durationMs": 0.33,
           "passed": true,
           "notes": []
         }

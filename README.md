@@ -155,17 +155,17 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 42 tests in 9 files
+npm test            # 48 tests in 9 files
 npm run typecheck
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
 ```
 
-The 32-case regression suite has 8 cases each of vague requests, contradictions, call transcripts and prompt-injection attempts.
+The 36-case regression suite covers vague requests (10 cases, including false-flag checks on `"clean energy"` and `"pay by cash or card"`), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (10 cases).
 
 | Suite | Cases passed | Unsupported confirmations | Checklist confirmed-only |
 | --- | --- | --- | --- |
-| Local analyzer | 32/32 | 0% | 100% |
-| Hallucination-stress harness | 32/32 | 0% | 100% |
+| Local analyzer | 36/36 | 0% | 100% |
+| Hallucination-stress harness | 36/36 | 0% | 100% |
 
 The stress harness deliberately injects an invented requirement and checklist item into each response, to show that the verification layer removes them.
 

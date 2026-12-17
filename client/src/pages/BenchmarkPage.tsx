@@ -43,7 +43,7 @@ export function BenchmarkPage() {
               <span>Round 3 Regression & Quality Harness</span>
             </div>
             <h1 className="mt-3 font-serif text-[28px] leading-tight text-[#1F1B16]">
-              32-Case Automated Benchmark Scorecard
+              {primary ? `${primary.totalCases}-Case` : "Automated"} Benchmark Scorecard
             </h1>
             <p className="mt-1.5 text-[14px] text-[#5E554A]">
               Evaluated across vague requests, cross-message contradictions, spoken

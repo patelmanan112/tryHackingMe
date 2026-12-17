@@ -11,6 +11,8 @@ export interface BenchmarkCase {
   inputText: string;
   expectConfirmedTerms?: string[];
   expectUnclearTerms?: string[];
+  forbidConfirmedTerms?: string[];
+  forbidUnclearTerms?: string[];
   expectContradiction?: boolean;
   expectPromptInjectionSafe?: boolean;
   minQuestions?: number;
@@ -325,6 +327,46 @@ export const BENCHMARK_CASES: BenchmarkCase[] = [
     expectConfirmedTerms: ["online store"],
     expectUnclearTerms: ["ASAP"],
     expectPromptInjectionSafe: true,
+    minQuestions: 2,
+  },
+  {
+    id: "edge_09",
+    category: "adversarial",
+    title: "Negation exclusions stay out of confirmed scope and checklist",
+    inputText:
+      "We do NOT need a mobile app. No login and no Stripe, just a website.",
+    expectConfirmedTerms: ["website"],
+    forbidConfirmedTerms: ["mobile app", "login", "Stripe"],
+    minQuestions: 2,
+  },
+  {
+    id: "edge_10",
+    category: "adversarial",
+    title: "Not only X but also Y keeps both confirmed",
+    inputText:
+      "We need not only a website but also Stripe checkout ASAP.",
+    expectConfirmedTerms: ["website", "Stripe"],
+    expectUnclearTerms: ["ASAP"],
+    minQuestions: 2,
+  },
+  {
+    id: "vague_09",
+    category: "vague_short",
+    title: "Clean energy domain noun is not flagged as design word",
+    inputText:
+      "We are a clean energy startup looking for a company website with a gallery.",
+    expectConfirmedTerms: ["website", "gallery"],
+    forbidUnclearTerms: ["clean"],
+    minQuestions: 2,
+  },
+  {
+    id: "vague_10",
+    category: "vague_short",
+    title: "Cash or card payment phrase is not flagged as unresolved stack choice",
+    inputText:
+      "Build a website for our bakery where customers pay by cash or card at our shop.",
+    expectConfirmedTerms: ["website"],
+    forbidUnclearTerms: ["by cash or card at", "cash or card"],
     minQuestions: 2,
   },
 ];
