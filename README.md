@@ -7,7 +7,7 @@
 An evidence-backed scope studio for freelancers and small teams.
 Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Final round document](docs/BriefReady_Round3_Final.pdf)**
+**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)**
 
 Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 
@@ -259,10 +259,10 @@ client/    React app: pages, components, session context, export utilities
 server/    Express API, LLM adapters, analysis services, quote verification
 shared/    Zod schemas used by both client and server
 tests/     Unit, API and benchmark tests
-docs/      Scorecard, screenshot and round submissions
+docs/      Benchmark scorecard and UI screenshot
 ```
 
-Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/clarify` client view · `/benchmark` · `/login`
+Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/client-answer` client view · `/benchmark` · `/login`
 
 ---
 
