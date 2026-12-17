@@ -22,6 +22,11 @@ export function AppHeader() {
       label: `History (${history.length})`,
       active: location.pathname === "/history",
     },
+    {
+      to: "/benchmark",
+      label: "Benchmark",
+      active: location.pathname === "/benchmark",
+    },
   ];
 
   return (

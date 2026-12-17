@@ -8,10 +8,12 @@ import type {
   UpcomingQuestion,
 } from "../../../shared/schema.js";
 import { BriefEditor } from "../components/BriefEditor.js";
+import { ContradictionsPanel } from "../components/ContradictionsPanel.js";
 import { FindingsSection } from "../components/FindingsSection.js";
 import { HighlightableRequest } from "../components/HighlightableRequest.js";
 import { ProjectThreadPanel } from "../components/ProjectThreadPanel.js";
 import { ScopeClarityMeter } from "../components/ScopeClarityMeter.js";
+import { ScopeDiffPanel } from "../components/ScopeDiffPanel.js";
 import { useBriefSession } from "../context/BriefSessionContext.js";
 
 export function ProjectBriefPage() {
@@ -23,6 +25,7 @@ export function ProjectBriefPage() {
     errorMessage,
     setActiveProjectId,
     updateProjectBrief,
+    importClarificationReply,
     addFollowUpMessage,
   } = useBriefSession();
 
@@ -34,6 +37,9 @@ export function ProjectBriefPage() {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     () => entry?.brief.findings[0]?.id ?? null
   );
+  const [selectedContradictionId, setSelectedContradictionId] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     if (entry) {
@@ -43,6 +49,7 @@ export function ProjectBriefPage() {
           ? prev
           : entry.brief.findings[0]?.id ?? null
       );
+      setSelectedContradictionId(null);
     }
   }, [entry, setActiveProjectId]);
 
@@ -79,6 +86,8 @@ export function ProjectBriefPage() {
   const { brief, submittedText, warnings, messages } = entry;
   const selectedFinding =
     brief.findings.find((f) => f.id === selectedFindingId) ?? null;
+  const selectedContradiction =
+    brief.contradictions.find((c) => c.id === selectedContradictionId) ?? null;
 
   const handleUpdateFinding = (id: string, patch: Partial<Finding>) => {
     updateProjectBrief(entry.id, (prev) => {
@@ -162,13 +171,37 @@ export function ProjectBriefPage() {
             originalText={submittedText}
             sourceType={brief.sourceType}
             selectedFinding={selectedFinding}
-            onClearSelection={() => setSelectedFindingId(null)}
+            selectedContradiction={selectedContradiction}
+            onClearSelection={() => {
+              setSelectedFindingId(null);
+              setSelectedContradictionId(null);
+            }}
+          />
+
+          <ContradictionsPanel
+            contradictions={brief.contradictions}
+            selectedContradictionId={selectedContradictionId}
+            onSelectContradiction={(id) => {
+              setSelectedContradictionId(id);
+              setSelectedFindingId(null);
+            }}
+          />
+
+          <ScopeDiffPanel
+            brief={brief}
+            scopeDiffs={entry.scopeDiffs ?? []}
+            onImportReply={(rawOrReply) =>
+              importClarificationReply(entry.id, rawOrReply)
+            }
           />
 
           <FindingsSection
             findings={brief.findings}
             selectedFindingId={selectedFindingId}
-            onSelectFinding={(id) => setSelectedFindingId(id)}
+            onSelectFinding={(id) => {
+              setSelectedFindingId(id);
+              setSelectedContradictionId(null);
+            }}
             onUpdateFinding={handleUpdateFinding}
             onAddUserFinding={handleAddUserFinding}
           />

@@ -12,13 +12,33 @@ import {
   type AnalysisStrategy,
   type AnalyzedBrief,
 } from "../../../shared/schema.js";
+import {
+  applyClarificationReplyToBrief,
+  parseClarificationReplyInput,
+  type ClientClarificationReply,
+} from "../utils/clarificationLink.js";
 import type { EditableBriefState } from "../utils/formatCopy.js";
 import {
   appendFollowUpToEntry,
   composeProjectThreadText,
+  countStatuses,
   createProjectHistoryEntry,
   type ProjectHistoryEntry,
 } from "../utils/projectHistory.js";
+
+const SESSION_HISTORY_KEY = "briefready_session_history_v1";
+
+function loadSessionHistory(): ProjectHistoryEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ProjectHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 declare const __INITIAL_PROVIDER__: ProviderPublicInfo;
 
@@ -61,6 +81,10 @@ interface BriefSessionContextValue {
     projectId: string,
     updater: (prev: EditableBriefState) => EditableBriefState
   ) => void;
+  importClarificationReply: (
+    projectId: string,
+    rawOrReply: string | ClientClarificationReply
+  ) => { ok: boolean; error?: string };
   deleteProject: (projectId: string) => void;
   clearHistory: () => void;
 }
@@ -123,10 +147,22 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<ProviderPublicInfo>(getInitialProvider);
   const [strategy, setStrategy] = useState<AnalysisStrategy>("local-first");
   const [backendStatus, setBackendStatus] = useState<BackendStatus>("checking");
-  const [history, setHistory] = useState<ProjectHistoryEntry[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [history, setHistory] = useState<ProjectHistoryEntry[]>(loadSessionHistory);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
+    const initial = loadSessionHistory();
+    return initial[0]?.id ?? null;
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [history]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -167,6 +203,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const clearError = () => setErrorMessage(null);
 
   const analyzeText = async (rawText: string): Promise<string | null> => {
+    if (isLoading) return null;
     setErrorMessage(null);
     const normalized = rawText.replace(/\r\n/g, "\n");
     if (!normalized.trim()) {
@@ -223,6 +260,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     audioFile: File,
     fallbackTranscript?: string
   ): Promise<string | null> => {
+    if (isLoading) return null;
     setErrorMessage(null);
     setIsLoading(true);
     try {
@@ -271,6 +309,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   };
 
   const addFollowUpMessage = async (projectId: string, rawReply: string) => {
+    if (isLoading) return;
     const target = history.find((item) => item.id === projectId);
     if (!target) return;
 
@@ -343,6 +382,78 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const importClarificationReply = (
+    projectId: string,
+    rawOrReply: string | ClientClarificationReply
+  ): { ok: boolean; error?: string } => {
+    const target = history.find((item) => item.id === projectId);
+    if (!target) {
+      return { ok: false, error: "Project not found in current session." };
+    }
+
+    const parsed =
+      typeof rawOrReply === "string"
+        ? parseClarificationReplyInput(rawOrReply)
+        : rawOrReply;
+    if (!parsed) {
+      return {
+        ok: false,
+        error:
+          "Invalid clarification reply format. Paste the BRIEFREADY_REPLY_V1 token, JSON, or return link.",
+      };
+    }
+
+    const nonEmptyCount = parsed.answers.filter((a) => a.answer.trim().length > 0).length;
+    if (nonEmptyCount === 0 && !parsed.extraNotes?.trim()) {
+      return {
+        ok: false,
+        error: "The imported client reply has no filled answers yet.",
+      };
+    }
+
+    const now = new Date().toISOString();
+    const { nextBrief, diff, replyMessageText } = applyClarificationReplyToBrief({
+      prevBrief: target.brief,
+      reply: parsed,
+      nowIso: now,
+    });
+
+    const msgIndex = target.messages.length;
+    const nextMessages = replyMessageText
+      ? [
+          ...target.messages,
+          {
+            id: `msg_${msgIndex + 1}`,
+            label: "Client Clarification",
+            sourceType: "text" as const,
+            text: replyMessageText,
+            timestamp: now,
+            ...countStatuses(nextBrief),
+          },
+        ]
+      : target.messages;
+
+    const combinedText = composeProjectThreadText(
+      nextMessages.map((m) => ({ label: m.label, text: m.text }))
+    );
+
+    setHistory((prev) =>
+      prev.map((entry) =>
+        entry.id === projectId
+          ? {
+              ...entry,
+              updatedAt: now,
+              submittedText: combinedText,
+              messages: nextMessages,
+              brief: nextBrief,
+              scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
+            }
+          : entry
+      )
+    );
+    return { ok: true };
+  };
+
   const deleteProject = (projectId: string) => {
     setHistory((prev) => prev.filter((item) => item.id !== projectId));
     if (activeProjectId === projectId) {
@@ -372,6 +483,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         analyzeAudio,
         addFollowUpMessage,
         updateProjectBrief,
+        importClarificationReply,
         deleteProject,
         clearHistory,
       }}

@@ -25,6 +25,11 @@ import {
   formatQuestionsForCopy,
   type EditableBriefState,
 } from "../utils/formatCopy.js";
+import {
+  buildShareableClientNotes,
+  downloadConfirmedBriefDocx,
+  downloadConfirmedBriefPdf,
+} from "../utils/exportBriefDocs.js";
 
 interface BriefEditorProps {
   brief: EditableBriefState;
@@ -184,6 +189,26 @@ export function BriefEditor({
     window.setTimeout(() => setCopyFeedback(null), 3000);
   };
 
+  const handleDownloadDocx = async () => {
+    try {
+      await downloadConfirmedBriefDocx(brief, { provider });
+      setCopyFeedback("Downloaded confirmed scope & client notes (.docx)");
+    } catch {
+      setCopyFeedback("Could not generate .docx file");
+    }
+    window.setTimeout(() => setCopyFeedback(null), 3000);
+  };
+
+  const handleDownloadPdf = () => {
+    try {
+      downloadConfirmedBriefPdf(brief, { provider });
+      setCopyFeedback("Downloaded confirmed scope & client notes (.pdf)");
+    } catch {
+      setCopyFeedback("Could not generate .pdf file");
+    }
+    window.setTimeout(() => setCopyFeedback(null), 3000);
+  };
+
   const handleAddChecklist = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChecklistTitle.trim()) return;
@@ -315,6 +340,17 @@ export function BriefEditor({
           </button>
           <button
             type="button"
+            onClick={() =>
+              copyText(buildShareableClientNotes(brief), "Client share notes")
+            }
+            title="Copy polite confirmed points & open questions note ready to send to the client"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+          >
+            <Copy size={15} strokeWidth={1.5} className="text-[#1D4ED8]" aria-hidden="true" />
+            <span>Client notes</span>
+          </button>
+          <button
+            type="button"
             onClick={() => copyText(markdownOutput, "Brief")}
             className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
           >
@@ -327,8 +363,26 @@ export function BriefEditor({
             title="Download brief as Markdown"
             className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium"
           >
-            <Download size={16} strokeWidth={1.5} className="text-[#5E554A]" aria-hidden="true" />
+            <Download size={15} strokeWidth={1.5} className="text-[#5E554A]" aria-hidden="true" />
             <span>.md</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDownloadDocx()}
+            title="Download confirmed client scope & shareable notes as Word (.docx)"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium"
+          >
+            <Download size={15} strokeWidth={1.5} className="text-[#1D4ED8]" aria-hidden="true" />
+            <span>.docx</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            title="Download confirmed client scope & shareable notes as PDF (.pdf)"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium"
+          >
+            <Download size={15} strokeWidth={1.5} className="text-[#B91C1C]" aria-hidden="true" />
+            <span>.pdf</span>
           </button>
         </div>
       </div>
