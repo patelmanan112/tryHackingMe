@@ -218,6 +218,7 @@ No API key is needed with the default `LLM_PROVIDER=mock`. The first local audio
 | `GEMINI_API_KEY` | empty | Needed for Gemini and for escalation |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | empty | Other providers |
 | `DISABLE_LOCAL_WHISPER` | `false` | Set `true` on low-memory hosts |
+| `TRUST_PROXY` | `0` | Number of trusted proxy hops for rate limiting (e.g. `1` behind Render/Nginx) |
 | `CORS_ORIGIN` | `*` | Allowed frontend origin |
 | `VITE_API_BASE_URL` | empty | Backend URL when frontend and API are deployed separately |
 

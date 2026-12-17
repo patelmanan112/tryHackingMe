@@ -573,4 +573,61 @@ describe("POST /api/analyze", () => {
     const contraParsed = AnalyzedBriefSchema.parse(contraRes.body);
     expect(contraParsed.contradictions.some((c) => c.quotes.includes("no payments"))).toBe(true);
   });
+
+  it("uses TRUST_PROXY hop count for per-client rate limiting without trusting all proxies", async () => {
+    const prevTrustProxy = process.env.TRUST_PROXY;
+
+    try {
+      // Default (TRUST_PROXY=0): ignores X-Forwarded-For so both requests share one bucket
+      delete process.env.TRUST_PROXY;
+      const defaultApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(defaultApp.get("trust proxy")).toBe(0);
+
+      const d1 = await request(defaultApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(d1.status).toBe(200);
+
+      const d2 = await request(defaultApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.20")
+        .send({ text: "Build a website." });
+      expect(d2.status).toBe(429);
+
+      // TRUST_PROXY=1: separates rate-limit buckets by X-Forwarded-For client IP
+      process.env.TRUST_PROXY = "1";
+      const proxiedApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(proxiedApp.get("trust proxy")).toBe(1);
+
+      const p1 = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(p1.status).toBe(200);
+
+      const p1Repeat = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(p1Repeat.status).toBe(429);
+
+      const p2 = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.20")
+        .send({ text: "Build a website." });
+      expect(p2.status).toBe(200);
+
+      // Non-numeric / wildcard "true" must NOT trust all proxies
+      process.env.TRUST_PROXY = "true";
+      const unsafeApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(unsafeApp.get("trust proxy")).toBe(0);
+    } finally {
+      if (prevTrustProxy === undefined) {
+        delete process.env.TRUST_PROXY;
+      } else {
+        process.env.TRUST_PROXY = prevTrustProxy;
+      }
+    }
+  });
 });
