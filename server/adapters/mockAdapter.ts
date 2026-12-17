@@ -10,7 +10,7 @@ import type {
 } from "../../shared/schema.js";
 import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
 import { transcribeWithLocalWhisper } from "../services/localWhisper.js";
-import { isMatchNegatedInClause } from "../validation/negation.js";
+import { classifyNegationInClause } from "../validation/negation.js";
 import {
   ProviderUpstreamError,
   type ExtractOptions,
@@ -484,7 +484,7 @@ const UNCLEAR_RULES: UnclearRule[] = [
 function extractExactMatches(
   input: string,
   regex: RegExp,
-  options?: { skipNegated?: boolean }
+  options?: { skipNegated?: boolean; onlyAmbiguousNegated?: boolean }
 ): string[] {
   const globalFlags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
   const globalRegex = new RegExp(regex.source, globalFlags);
@@ -493,7 +493,12 @@ function extractExactMatches(
     const quote = m[0];
     const idx = m.index ?? -1;
     if (!quote || !input.includes(quote)) continue;
-    if (options?.skipNegated && idx >= 0 && isMatchNegatedInClause(input, idx, quote.length)) {
+    const negKind =
+      idx >= 0 ? classifyNegationInClause(input, idx, quote.length) : "none";
+    if (options?.skipNegated && negKind !== "none") {
+      continue;
+    }
+    if (options?.onlyAmbiguousNegated && negKind !== "ambiguous") {
       continue;
     }
     if (!matches.includes(quote)) {
@@ -729,6 +734,52 @@ export class MockLlmAdapter implements LlmAdapter {
         findingIds: [id],
         origin: "extracted",
         completed: false,
+      });
+    }
+
+    // Surface ambiguously negated scope items as UNCLEAR with a clarifying question (never confirmed or silently dropped)
+    for (const rule of CONFIRMED_RULES) {
+      if (matchedRuleKeys.has(rule.idKey)) continue;
+      const ambiguousMatches = extractExactMatches(requestText, rule.pattern, {
+        onlyAmbiguousNegated: true,
+      });
+      if (ambiguousMatches.length === 0) continue;
+
+      const freshAmbiguous = ambiguousMatches.filter((m) => {
+        for (const existing of coveredQuotes) {
+          if (existing.toLowerCase().includes(m.toLowerCase())) {
+            return false;
+          }
+        }
+        return true;
+      });
+      if (freshAmbiguous.length === 0) continue;
+
+      const primaryQuote = freshAmbiguous[0]!;
+      for (const q of freshAmbiguous) {
+        coveredQuotes.add(q);
+      }
+
+      const id = nextFindingId();
+      const qText = `You mentioned "${primaryQuote}" with hesitant or conditional negation — should "${primaryQuote}" be excluded from v1 scope, or included?`;
+      findings.push({
+        id,
+        category: rule.category,
+        status: "UNCLEAR",
+        quotes: freshAmbiguous,
+        explanation: `"${primaryQuote}" appears under uncertain or conditional negation and needs explicit client confirmation before quoting.`,
+        question: qText,
+        origin: "extracted",
+      });
+      questions.push({
+        id: nextQuestionId(),
+        rank: questionCounter - 1,
+        question: qText,
+        blockerLevel: "high",
+        rationale:
+          "Tentative exclusions often become unexpected scope changes unless settled up front.",
+        findingId: id,
+        origin: "extracted",
       });
     }
 

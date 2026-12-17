@@ -692,4 +692,88 @@ describe("POST /api/analyze", () => {
     const websiteOnly = await confirmedFor("We don't need a mobile app, only a website");
     expect(websiteOnly).toEqual(["website"]);
   });
+
+  it("handles 'no later than'/'no rush'/'no problem', comma verb boundaries, 'skip'/'exclude'/'leave out', and ambiguous negation via POST /api/analyze", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+    const analyze = async (text: string) => {
+      const res = await request(app).post("/api/analyze").send({ text });
+      expect(res.status).toBe(200);
+      return AnalyzedBriefSchema.parse(res.body);
+    };
+
+    const storeRes = await analyze(
+      "Launch our online store, no later than June, with PayPal checkout."
+    );
+    const storeConfirmed = storeRes.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes);
+    expect(storeConfirmed).toEqual(
+      expect.arrayContaining(["online store", "PayPal", "checkout"])
+    );
+
+    const noRushRes = await analyze("Build a website, no rush on launch, with Stripe.");
+    expect(
+      noRushRes.findings
+        .filter((f) => f.status === "CONFIRMED")
+        .flatMap((f) => f.quotes)
+    ).toEqual(expect.arrayContaining(["website", "Stripe"]));
+
+    const noProblemRes = await analyze("No problem on copy, need a gallery.");
+    expect(
+      noProblemRes.findings
+        .filter((f) => f.status === "CONFIRMED")
+        .flatMap((f) => f.quotes)
+    ).toContain("gallery");
+
+    const stripeReqRes = await analyze("No login, Stripe checkout is required.");
+    const stripeReqConfirmed = stripeReqRes.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes);
+    expect(stripeReqConfirmed).toEqual(expect.arrayContaining(["Stripe", "checkout"]));
+    expect(stripeReqConfirmed).not.toContain("login");
+
+    const bookingPivotRes = await analyze(
+      "Our site has no booking system, please add a booking system."
+    );
+    expect(
+      bookingPivotRes.findings
+        .filter((f) => f.status === "CONFIRMED")
+        .flatMap((f) => f.quotes)
+    ).toContain("booking system");
+
+    for (const sentence of [
+      "Skip the blog.",
+      "Exclude the blog.",
+      "Leave out the blog.",
+    ]) {
+      const excludedRes = await analyze(sentence);
+      expect(
+        excludedRes.findings
+          .filter((f) => f.status === "CONFIRMED")
+          .flatMap((f) => f.quotes)
+      ).not.toContain("blog");
+      expect(excludedRes.warnings.join(" ").toLowerCase()).toContain("blog");
+    }
+
+    // Ambiguous negation: do NOT confirm it and do NOT silently drop it — mark UNCLEAR with a question
+    const ambiguousRes = await analyze(
+      "Build a website, probably don't need login."
+    );
+    const ambiguousConfirmed = ambiguousRes.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(ambiguousConfirmed).toContain("website");
+    expect(ambiguousConfirmed).not.toContain("login");
+
+    const loginUnclear = ambiguousRes.findings.find(
+      (f) =>
+        f.status === "UNCLEAR" &&
+        f.quotes.some((q) => q.toLowerCase() === "login")
+    );
+    expect(loginUnclear).toBeTruthy();
+    expect(loginUnclear?.question).toBeTruthy();
+    expect(
+      ambiguousRes.questions.some((q) => q.question.toLowerCase().includes("login"))
+    ).toBe(true);
+  });
 });

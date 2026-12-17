@@ -11,6 +11,7 @@ import {
 import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
 import {
   areAllOccurrencesNegated,
+  classifyAllOccurrencesNegation,
   extractNegatedExclusions,
 } from "./negation.js";
 
@@ -221,6 +222,8 @@ export function verifyAndReconcileExtraction(
 ): ReconciliationResult {
   const warnings: string[] = [];
 
+  const downgradedNegatedFindings: Array<{ findingId: string; quote: string; isAmbiguous: boolean }> = [];
+
   const findings: Finding[] = extraction.findings.map((finding) => {
     if (finding.status === "MISSING") {
       return {
@@ -263,17 +266,29 @@ export function verifyAndReconcileExtraction(
       validQuotes.length > 0 &&
       validQuotes.every((q) => areAllOccurrencesNegated(inputText, q))
     ) {
+      const primaryQuote = validQuotes[0]!;
+      const hasAmbiguous = validQuotes.some(
+        (q) => classifyAllOccurrencesNegation(inputText, q) === "ambiguous"
+      );
+      const clarifyQuestion = `You mentioned "${primaryQuote}" alongside tentative or negative phrasing — should "${primaryQuote}" be excluded from v1 or included in scope?`;
+      downgradedNegatedFindings.push({
+        findingId: finding.id,
+        quote: primaryQuote,
+        isAmbiguous: hasAmbiguous,
+      });
       warnings.push(
-        `Finding "${finding.id}" (${finding.category}) was downgraded from CONFIRMED because the client negated/excluded "${validQuotes[0]}".`
+        `Finding "${finding.id}" (${finding.category}) was downgraded from CONFIRMED because "${primaryQuote}" appears in a ${hasAmbiguous ? "hedged/ambiguous negation" : "negated"} clause.`
       );
       return {
         ...finding,
         status: "UNCLEAR",
         quotes: validQuotes,
+        question: finding.question ?? clarifyQuestion,
         origin: "extracted",
         flaggedForReview: true,
-        reviewReason:
-          "Downgraded from CONFIRMED: quoted phrase was excluded/negated by the client.",
+        reviewReason: hasAmbiguous
+          ? "Downgraded from CONFIRMED: negation was ambiguous — needs client clarification."
+          : "Downgraded from CONFIRMED: quoted phrase was excluded/negated by the client.",
       };
     }
 
@@ -347,6 +362,29 @@ export function verifyAndReconcileExtraction(
       rank: index + 1,
       origin: "extracted",
     }));
+
+  // Ensure any finding downgraded due to negation/ambiguous negation has a client question
+  const referencedFindingIds = new Set(
+    questions.map((q) => q.findingId).filter((id): id is string => Boolean(id))
+  );
+  for (const downgraded of downgradedNegatedFindings) {
+    if (referencedFindingIds.has(downgraded.findingId)) continue;
+    const f = findingById.get(downgraded.findingId);
+    const qText =
+      f?.question ??
+      `Should "${downgraded.quote}" be included in v1 scope or left out?`;
+    questions.push({
+      id: `q_neg_${downgraded.findingId}`,
+      rank: questions.length + 1,
+      question: qText,
+      blockerLevel: downgraded.isAmbiguous ? "high" : "medium",
+      rationale:
+        "Ambiguous or downgraded exclusions must be explicitly confirmed with the client.",
+      findingId: downgraded.findingId,
+      origin: "extracted",
+    });
+    referencedFindingIds.add(downgraded.findingId);
+  }
 
   const upcomingQuestions: UpcomingQuestion[] = (
     extraction.upcomingQuestions ?? []

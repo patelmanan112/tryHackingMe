@@ -393,4 +393,90 @@ describe("Quote Checker & Reconciliation", () => {
       expect.arrayContaining(["login", "Stripe", "mobile app"])
     );
   });
+
+  it("ignores non-negations ('no later than', 'no rush', 'no problem'), ends comma negation on new verb, supports skip/exclude/leave out, and attaches questions to downgraded negated items", () => {
+    const noLater = "Launch our online store, no later than June, with PayPal checkout.";
+    expect(areAllOccurrencesNegated(noLater, "online store")).toBe(false);
+    expect(areAllOccurrencesNegated(noLater, "PayPal")).toBe(false);
+    expect(areAllOccurrencesNegated(noLater, "checkout")).toBe(false);
+
+    const noRush = "Build a website, no rush on timeline, with Stripe.";
+    expect(areAllOccurrencesNegated(noRush, "website")).toBe(false);
+    expect(areAllOccurrencesNegated(noRush, "Stripe")).toBe(false);
+
+    const noProblem = "No problem on hosting, add a gallery and login.";
+    expect(areAllOccurrencesNegated(noProblem, "gallery")).toBe(false);
+    expect(areAllOccurrencesNegated(noProblem, "login")).toBe(false);
+
+    const noLoginStripeReq = "No login, Stripe checkout is required.";
+    expect(areAllOccurrencesNegated(noLoginStripeReq, "login")).toBe(true);
+    expect(areAllOccurrencesNegated(noLoginStripeReq, "Stripe")).toBe(false);
+    expect(areAllOccurrencesNegated(noLoginStripeReq, "checkout")).toBe(false);
+
+    const bookingPivot = "Our site has no booking system, please add a booking system.";
+    expect(areAllOccurrencesNegated(bookingPivot, "booking system")).toBe(false);
+
+    expect(areAllOccurrencesNegated("Skip the blog.", "blog")).toBe(true);
+    expect(areAllOccurrencesNegated("Exclude Stripe and PayPal.", "Stripe")).toBe(true);
+    expect(areAllOccurrencesNegated("Leave out the gallery.", "gallery")).toBe(true);
+
+    // When an LLM wrongly marks an ambiguously negated phrase as CONFIRMED,
+    // quoteChecker must downgrade it to UNCLEAR with a question (not silently drop it).
+    const ambiguousInput = "Build a website, probably don't need login.";
+    const downgradedResult = verifyAndReconcileExtraction(
+      {
+        projectTitle: "Website",
+        summary: "Summary",
+        findings: [
+          {
+            id: "f1",
+            category: "Deliverable",
+            status: "CONFIRMED",
+            quotes: ["website"],
+            explanation: "Website requested.",
+            origin: "extracted",
+          },
+          {
+            id: "f2",
+            category: "Security & Auth",
+            status: "CONFIRMED",
+            quotes: ["login"],
+            explanation: "Login mentioned.",
+            origin: "extracted",
+          },
+        ],
+        checklist: [
+          {
+            id: "c1",
+            title: "Build website",
+            findingIds: ["f1"],
+            origin: "extracted",
+            completed: false,
+          },
+          {
+            id: "c2",
+            title: "Implement login",
+            findingIds: ["f2"],
+            origin: "extracted",
+            completed: false,
+          },
+        ],
+        questions: [],
+        upcomingQuestions: [],
+        manualVerifications: [],
+        contradictions: [],
+      },
+      ambiguousInput
+    );
+
+    const loginFinding = downgradedResult.findings.find((f) => f.id === "f2");
+    expect(loginFinding?.status).toBe("UNCLEAR");
+    expect(loginFinding?.question).toBeTruthy();
+    expect(
+      downgradedResult.questions.some(
+        (q) => q.findingId === "f2" && q.question.toLowerCase().includes("login")
+      )
+    ).toBe(true);
+    expect(downgradedResult.checklist.some((c) => c.id === "c2")).toBe(false);
+  });
 });
