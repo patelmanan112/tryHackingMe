@@ -493,7 +493,7 @@ function extractExactMatches(
     const quote = m[0];
     const idx = m.index ?? -1;
     if (!quote || !input.includes(quote)) continue;
-    if (options?.skipNegated && idx >= 0 && isMatchNegatedInClause(input, idx)) {
+    if (options?.skipNegated && idx >= 0 && isMatchNegatedInClause(input, idx, quote.length)) {
       continue;
     }
     if (!matches.includes(quote)) {

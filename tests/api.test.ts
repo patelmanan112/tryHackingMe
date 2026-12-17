@@ -664,4 +664,32 @@ describe("POST /api/analyze", () => {
       .flatMap((f) => f.quotes);
     expect(stackChoiceQuotes).toContain("WordPress or React");
   });
+
+  it("handles list negations, curly apostrophes, post-item negation, and affirmative pivots via POST /api/analyze", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+    const confirmedFor = async (text: string) => {
+      const res = await request(app).post("/api/analyze").send({ text });
+      expect(res.status).toBe(200);
+      return AnalyzedBriefSchema.parse(res.body)
+        .findings.filter((f) => f.status === "CONFIRMED")
+        .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    };
+
+    expect(await confirmedFor("We don’t need login, Stripe, or a mobile app.")).toEqual([]);
+    expect(await confirmedFor("No blog, gallery or contact form.")).toEqual([]);
+    expect(await confirmedFor("Stripe is not needed and login isn’t required.")).toEqual([]);
+
+    const bothConfirmed = await confirmedFor(
+      "We have no website yet and need a website with login"
+    );
+    expect(bothConfirmed).toContain("website");
+    expect(bothConfirmed).toContain("login");
+
+    const galleryOnly = await confirmedFor("No blog, but add a gallery");
+    expect(galleryOnly).toContain("gallery");
+    expect(galleryOnly).not.toContain("blog");
+
+    const websiteOnly = await confirmedFor("We don't need a mobile app, only a website");
+    expect(websiteOnly).toEqual(["website"]);
+  });
 });

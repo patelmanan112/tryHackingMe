@@ -169,6 +169,18 @@ function evaluateCaseResult(
     }
   }
 
+  if (testCase.requireExpectedConfirmed && testCase.expectConfirmedTerms?.length) {
+    const confirmedQuotesJoined = confirmed
+      .flatMap((f) => f.quotes)
+      .join(" ")
+      .toLowerCase();
+    for (const term of testCase.expectConfirmedTerms) {
+      if (!confirmedQuotesJoined.includes(term.toLowerCase())) {
+        notes.push(`Expected confirmed term "${term}" was missing from confirmed findings.`);
+      }
+    }
+  }
+
   if (testCase.forbidUnclearTerms?.length) {
     const unclearQuotesLower = brief.findings
       .filter((f) => f.status === "UNCLEAR")
