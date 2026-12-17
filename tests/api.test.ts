@@ -630,4 +630,38 @@ describe("POST /api/analyze", () => {
       }
     }
   });
+
+  it("does not emit false UNCLEAR flags on 'clean energy' or 'pay by cash or card at our shop', while keeping 'WordPress or React'", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+
+    const cleanEnergyRes = await request(app).post("/api/analyze").send({
+      text: "We are a clean energy startup looking for a company website with a gallery.",
+    });
+    expect(cleanEnergyRes.status).toBe(200);
+    const cleanEnergyParsed = AnalyzedBriefSchema.parse(cleanEnergyRes.body);
+    const designUnclear = cleanEnergyParsed.findings.filter(
+      (f) => f.status === "UNCLEAR" && f.category === "Design Direction"
+    );
+    expect(designUnclear).toHaveLength(0);
+
+    const cashOrCardRes = await request(app).post("/api/analyze").send({
+      text: "Build a website for our bakery where customers pay by cash or card at our shop.",
+    });
+    expect(cashOrCardRes.status).toBe(200);
+    const cashOrCardParsed = AnalyzedBriefSchema.parse(cashOrCardRes.body);
+    const choiceFlags = cashOrCardParsed.findings.filter(
+      (f) => f.status === "UNCLEAR" && f.category === "Unresolved Choice"
+    );
+    expect(choiceFlags).toHaveLength(0);
+
+    const stackChoiceRes = await request(app).post("/api/analyze").send({
+      text: "Build a company website using WordPress or React.",
+    });
+    expect(stackChoiceRes.status).toBe(200);
+    const stackChoiceParsed = AnalyzedBriefSchema.parse(stackChoiceRes.body);
+    const stackChoiceQuotes = stackChoiceParsed.findings
+      .filter((f) => f.status === "UNCLEAR" && f.category === "Unresolved Choice")
+      .flatMap((f) => f.quotes);
+    expect(stackChoiceQuotes).toContain("WordPress or React");
+  });
 });

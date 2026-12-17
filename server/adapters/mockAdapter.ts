@@ -439,7 +439,8 @@ const UNCLEAR_RULES: UnclearRule[] = [
     rationale: "Relative timeframes prevent reliable milestone planning.",
   },
   {
-    pattern: /\b(modern|clean|nice|sleek|professional|minimalist|cool|beautiful|stunning|fresh)\b/i,
+    pattern:
+      /\b(modern|clean(?!\s+(?:energy|water|air|fuel|power|tech|technology|data|room|rooms|slate|record|records|label|food|living|health|beauty)\b)|nice|sleek|professional|minimalist|cool|beautiful|stunning|fresh)\b/i,
     category: "Design Direction",
     explanation: (q) =>
       `"${q}" is subjective; visual style, brand references, and layout expectations are not defined.`,
@@ -502,16 +503,93 @@ function extractExactMatches(
   return matches;
 }
 
+const EDGE_STOPWORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "are",
+  "at",
+  "be",
+  "between",
+  "by",
+  "do",
+  "either",
+  "for",
+  "from",
+  "have",
+  "in",
+  "is",
+  "it",
+  "my",
+  "need",
+  "of",
+  "on",
+  "or",
+  "our",
+  "pay",
+  "paying",
+  "the",
+  "this",
+  "that",
+  "to",
+  "use",
+  "using",
+  "via",
+  "want",
+  "we",
+  "whether",
+  "with",
+  "you",
+  "your",
+]);
+
+function trimLeadingEdgeStopwords(text: string): string {
+  const tokens = text.trim().split(/\s+/);
+  while (tokens.length > 0 && EDGE_STOPWORDS.has(tokens[0]!.toLowerCase())) {
+    tokens.shift();
+  }
+  return tokens.join(" ");
+}
+
+function trimTrailingEdgeStopwords(text: string): string {
+  const tokens = text.trim().split(/\s+/);
+  while (tokens.length > 0 && EDGE_STOPWORDS.has(tokens[tokens.length - 1]!.toLowerCase())) {
+    tokens.pop();
+  }
+  return tokens.join(" ");
+}
+
 function detectChoiceConflicts(input: string): string[] {
   // Detect explicit "A or B" tech/scope alternatives like "WordPress or React", "iOS or both"
-  const regex = /\b([A-Za-z0-9.+-]{2,20}(?:\s+[A-Za-z0-9.+-]{2,15})?)\s+or\s+([A-Za-z0-9.+-]{2,20}(?:\s+[A-Za-z0-9.+-]{2,15})?)\b/gi;
-  const ignored = new Set(["yes or no", "more or less", "day or two", "one or two"]);
+  const regex = /\b([A-Za-z0-9.+-]{2,20}(?:\s+[A-Za-z0-9.+-]{2,15})?)(\s+or\s+)([A-Za-z0-9.+-]{2,20}(?:\s+[A-Za-z0-9.+-]{2,15})?)\b/gi;
+  const ignored = new Set([
+    "yes or no",
+    "more or less",
+    "day or two",
+    "one or two",
+    "sooner or later",
+    "cash or card",
+    "card or cash",
+    "credit or debit",
+    "debit or credit",
+    "email or phone",
+    "phone or email",
+    "call or text",
+    "text or call",
+    "pickup or delivery",
+    "delivery or pickup",
+    "day or night",
+  ]);
   const found: string[] = [];
   for (const m of input.matchAll(regex)) {
-    const full = m[0];
-    if (!full || ignored.has(full.toLowerCase())) continue;
-    if (input.includes(full) && !found.includes(full)) {
-      found.push(full);
+    const left = trimLeadingEdgeStopwords(m[1] ?? "");
+    const connector = m[2] ?? " or ";
+    const right = trimTrailingEdgeStopwords(m[3] ?? "");
+    if (!left || !right) continue;
+    const candidate = `${left}${connector}${right}`;
+    if (ignored.has(candidate.toLowerCase())) continue;
+    if (input.includes(candidate) && !found.includes(candidate)) {
+      found.push(candidate);
     }
   }
   return found.slice(0, 2);
