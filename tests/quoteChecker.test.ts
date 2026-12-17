@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { RawLlmExtraction } from "../shared/schema.js";
+import {
+  areAllOccurrencesNegated,
+  extractNegatedExclusions,
+  isMatchNegatedInClause,
+} from "../server/validation/negation.js";
 import { verifyAndReconcileExtraction } from "../server/validation/quoteChecker.js";
 
 describe("Quote Checker & Reconciliation", () => {
@@ -296,5 +301,96 @@ describe("Quote Checker & Reconciliation", () => {
 
     // Contradiction relying on substring "app" must be dropped
     expect(result.contradictions.some((c) => c.title === "Substring contradiction")).toBe(false);
+  });
+
+  it("replaces checklist titles whose main words are mostly absent from the client text while allowing normal action words", () => {
+    const bakeryInput = "I need an app for my bakery.";
+    const extraction: RawLlmExtraction = {
+      projectTitle: "Bakery App",
+      summary: "Summary",
+      findings: [
+        {
+          id: "f1",
+          category: "Deliverable",
+          status: "CONFIRMED",
+          quotes: ["app"],
+          explanation: "Client wants an app.",
+          origin: "extracted",
+        },
+        {
+          id: "f2",
+          category: "Business",
+          status: "CONFIRMED",
+          quotes: ["bakery"],
+          explanation: "Bakery business mentioned.",
+          origin: "extracted",
+        },
+      ],
+      checklist: [
+        {
+          id: "c_invented",
+          title: "Build driver tracking with live map and SMS alerts",
+          findingIds: ["f1", "f2"],
+          origin: "extracted",
+          completed: false,
+        },
+        {
+          id: "c_valid",
+          title: "Build app for bakery",
+          findingIds: ["f1", "f2"],
+          origin: "extracted",
+          completed: false,
+        },
+      ],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [],
+    };
+
+    const result = verifyAndReconcileExtraction(extraction, bakeryInput);
+
+    const invented = result.checklist.find((c) => c.id === "c_invented");
+    expect(invented).toBeTruthy();
+    expect(invented?.title).not.toContain("driver tracking");
+    expect(invented?.title.toLowerCase()).toContain("app");
+    expect(result.warnings.some((w) => w.includes("c_invented"))).toBe(true);
+
+    // Valid title with normal action word ("Build") and client words ("app", "bakery") must stay untouched
+    const valid = result.checklist.find((c) => c.id === "c_valid");
+    expect(valid?.title).toBe("Build app for bakery");
+  });
+
+  it("handles curly apostrophes, comma/or lists, post-item negation, and affirmative pivots in negation.ts", () => {
+    const curlyList = "We don’t need login, Stripe, or a mobile app";
+    for (const term of ["login", "Stripe", "mobile app"]) {
+      expect(isMatchNegatedInClause(curlyList, curlyList.indexOf(term))).toBe(true);
+      expect(areAllOccurrencesNegated(curlyList, term)).toBe(true);
+    }
+
+    const noList = "No blog, gallery or contact form";
+    for (const term of ["blog", "gallery", "contact form"]) {
+      expect(areAllOccurrencesNegated(noList, term)).toBe(true);
+    }
+
+    const postNeg = "Stripe is not needed and login isn’t required.";
+    expect(areAllOccurrencesNegated(postNeg, "Stripe")).toBe(true);
+    expect(areAllOccurrencesNegated(postNeg, "login")).toBe(true);
+
+    const notYetAndNeed = "We have no website yet and need a website with login";
+    expect(areAllOccurrencesNegated(notYetAndNeed, "website")).toBe(false);
+    expect(areAllOccurrencesNegated(notYetAndNeed, "login")).toBe(false);
+
+    const butAdd = "No blog, but add a gallery";
+    expect(areAllOccurrencesNegated(butAdd, "blog")).toBe(true);
+    expect(areAllOccurrencesNegated(butAdd, "gallery")).toBe(false);
+
+    const onlyPivot = "We don’t need a mobile app, only a website";
+    expect(areAllOccurrencesNegated(onlyPivot, "mobile app")).toBe(true);
+    expect(areAllOccurrencesNegated(onlyPivot, "website")).toBe(false);
+
+    expect(extractNegatedExclusions(curlyList)).toEqual(
+      expect.arrayContaining(["login", "Stripe", "mobile app"])
+    );
   });
 });

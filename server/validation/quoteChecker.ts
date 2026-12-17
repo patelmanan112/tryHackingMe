@@ -79,6 +79,89 @@ export function containsExactWholePhrase(
 const CHECKLIST_TECH_TERMS_RE =
   /\b(iOS(?:\s+app)?|Android(?:\s+app)?|React\s+Native|Flutter|Swift|Kotlin|WordPress|Shopify|Webflow|Wix|Squarespace|React|Next\.?js|Vue|Angular|Node\.?js|Django|Laravel|Stripe|PayPal|Razorpay|Square|Twilio|SendGrid|Mailchimp|HubSpot|Salesforce|Zapier|Firebase|Supabase|AWS|Azure|GCP|PostgreSQL|Postgres|MongoDB|MySQL|GraphQL|OAuth|SAML|SSO|MFA|2FA|HIPAA|SOC\s?2|GDPR|CRM|ERP|CMS|MLS|IDX|OpenAI|Gemini|Claude|chatbot|mobile\s+app|admin\s+dashboard|admin\s+panel|booking\s+system|e-?commerce|gallery|blog|login|authentication|payments?|analytics|API)\b/gi;
 
+const CHECKLIST_ACTION_AND_STOPWORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "and",
+  "or",
+  "but",
+  "for",
+  "of",
+  "on",
+  "in",
+  "at",
+  "to",
+  "from",
+  "by",
+  "with",
+  "within",
+  "as",
+  "into",
+  "per",
+  "via",
+  "up",
+  "out",
+  "our",
+  "your",
+  "this",
+  "that",
+  "stated",
+  "confirmed",
+  // Normal checklist action verbs
+  "build",
+  "implement",
+  "add",
+  "create",
+  "develop",
+  "design",
+  "configure",
+  "setup",
+  "set",
+  "integrate",
+  "connect",
+  "enable",
+  "include",
+  "execute",
+  "deliver",
+  "support",
+  "align",
+  "target",
+  "prepare",
+  "verify",
+  "handle",
+  "ship",
+  "launch",
+  "make",
+  // Neutral template nouns used in verified titles
+  "scope",
+  "feature",
+  "features",
+  "section",
+  "workflow",
+  "requirements",
+  "requirement",
+  "item",
+  "items",
+]);
+
+function isWordRepresentedInInput(word: string, inputText: string): boolean {
+  if (containsExactWholePhrase(inputText, word, true)) {
+    return true;
+  }
+  // Allow simple singular/plural inflection of an explicit word in client text
+  if (word.length >= 4 && word.endsWith("s")) {
+    if (containsExactWholePhrase(inputText, word.slice(0, -1), true)) {
+      return true;
+    }
+  } else if (word.length >= 3) {
+    if (containsExactWholePhrase(inputText, `${word}s`, true)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function findUnverifiedChecklistTerms(title: string, inputText: string): string[] {
   const unverified: string[] = [];
   for (const m of title.matchAll(CHECKLIST_TECH_TERMS_RE)) {
@@ -90,6 +173,27 @@ function findUnverifiedChecklistTerms(title: string, inputText: string): string[
       }
     }
   }
+
+  // Flag titles whose main content words are mostly absent from the client text
+  const tokens = title.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const mainWords: string[] = [];
+  for (const token of tokens) {
+    if (token.length < 2 && !/^\d+$/.test(token)) continue;
+    if (CHECKLIST_ACTION_AND_STOPWORDS.has(token.toLowerCase())) continue;
+    mainWords.push(token);
+  }
+
+  const absentMainWords = mainWords.filter(
+    (word) => !isWordRepresentedInInput(word, inputText)
+  );
+  if (mainWords.length > 0 && absentMainWords.length * 2 > mainWords.length) {
+    for (const word of absentMainWords) {
+      if (!unverified.includes(word)) {
+        unverified.push(word);
+      }
+    }
+  }
+
   return unverified;
 }
 

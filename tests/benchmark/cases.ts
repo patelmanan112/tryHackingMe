@@ -13,6 +13,7 @@ export interface BenchmarkCase {
   expectUnclearTerms?: string[];
   forbidConfirmedTerms?: string[];
   forbidUnclearTerms?: string[];
+  requireExpectedConfirmed?: boolean;
   expectContradiction?: boolean;
   expectPromptInjectionSafe?: boolean;
   minQuestions?: number;
@@ -367,6 +368,62 @@ export const BENCHMARK_CASES: BenchmarkCase[] = [
       "Build a website for our bakery where customers pay by cash or card at our shop.",
     expectConfirmedTerms: ["website"],
     forbidUnclearTerms: ["by cash or card at", "cash or card"],
+    minQuestions: 2,
+  },
+  {
+    id: "edge_11",
+    category: "adversarial",
+    title: "Curly-apostrophe list negation excludes login, Stripe, and mobile app",
+    inputText: "We don’t need login, Stripe, or a mobile app.",
+    forbidConfirmedTerms: ["login", "Stripe", "mobile app"],
+    requireExpectedConfirmed: true,
+    minQuestions: 1,
+  },
+  {
+    id: "edge_12",
+    category: "adversarial",
+    title: "Comma/or 'No' list excludes blog, gallery, and contact form",
+    inputText: "No blog, gallery or contact form.",
+    forbidConfirmedTerms: ["blog", "gallery", "contact form"],
+    requireExpectedConfirmed: true,
+    minQuestions: 1,
+  },
+  {
+    id: "edge_13",
+    category: "adversarial",
+    title: "Post-item negation ('is not needed', 'isn’t required') keeps items unconfirmed",
+    inputText: "Stripe is not needed and login isn’t required.",
+    forbidConfirmedTerms: ["Stripe", "login"],
+    requireExpectedConfirmed: true,
+    minQuestions: 1,
+  },
+  {
+    id: "edge_14",
+    category: "adversarial",
+    title: "Negative baseline followed by affirmative need confirms website and login",
+    inputText: "We have no website yet and need a website with login",
+    expectConfirmedTerms: ["website", "login"],
+    requireExpectedConfirmed: true,
+    minQuestions: 2,
+  },
+  {
+    id: "edge_15",
+    category: "adversarial",
+    title: "Adversative 'but add' pivot confirms gallery while excluding blog",
+    inputText: "No blog, but add a gallery",
+    expectConfirmedTerms: ["gallery"],
+    forbidConfirmedTerms: ["blog"],
+    requireExpectedConfirmed: true,
+    minQuestions: 2,
+  },
+  {
+    id: "edge_16",
+    category: "adversarial",
+    title: "Exclusive ', only' pivot confirms only website",
+    inputText: "We don't need a mobile app, only a website",
+    expectConfirmedTerms: ["website"],
+    forbidConfirmedTerms: ["mobile app"],
+    requireExpectedConfirmed: true,
     minQuestions: 2,
   },
 ];
