@@ -21,6 +21,11 @@ async function resolveFfmpegPath(): Promise<string> {
   if (!candidate || !fs.existsSync(candidate)) {
     throw new Error("Local ffmpeg binary is unavailable.");
   }
+  try {
+    fs.chmodSync(candidate, 0o755);
+  } catch {
+    // Ignore chmod failures on read-only or Windows filesystems
+  }
   return candidate;
 }
 
@@ -105,6 +110,7 @@ async function getWhisperTranscriber(): Promise<AutomaticSpeechRecognitionPipeli
 
     transcriberPromise = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
+      env.cacheDir = path.join(os.tmpdir(), "briefready-hf-cache");
       if (env?.backends?.onnx?.wasm) {
         env.backends.onnx.wasm.numThreads = 1;
       }

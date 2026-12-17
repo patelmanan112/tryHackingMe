@@ -60,6 +60,18 @@ Return ONLY a single valid JSON object (no markdown fences, no commentary) match
       "completed": false,
       "origin": "extracted"
     }
+  ],
+  "contradictions": [
+    {
+      "id": "contra_1",
+      "title": "Short contradiction headline (e.g. Rush timeline vs. multi-vendor marketplace scope)",
+      "severity": "critical" | "high" | "medium",
+      "category": "Timeline vs. Scope | Budget vs. Architecture | Cross-Message Reversal",
+      "explanation": "Clear explanation of why the two client statements clash for estimation or delivery",
+      "quotes": ["exact verbatim quote 1", "exact verbatim quote 2"],
+      "recommendation": "Practical scope split or mitigation to propose before quoting",
+      "origin": "extracted"
+    }
   ]
 }
 
@@ -74,7 +86,8 @@ STRICT EVIDENCE & SCHEMA RULES (FAILURE REJECTS OUTPUT):
    - If "findingId" is set, it MUST match a real finding ID in "findings".
 6. upcomingQuestions: At most 2 concise stage-gated follow-up questions for future calls (e.g. design sign-off, credentials/DNS handoff) tailored specifically to this project.
 7. manualVerifications: 2 to 3 concise internal checks/actions the builder must manually verify or prepare themselves (e.g. audit existing site/DNS, verify third-party API pricing/limits) — NOT things to blindly assume.
-8. Every finding, checklist item, question, upcoming question, and manual verification item MUST have "origin": "extracted".
+8. contradictions: Compare all sentences and message sections ([Initial Request], [Follow-up ...]) to flag conflicting constraints (e.g., rush timeline vs. heavy compliance/integration scope, micro-budget vs. custom platform, "simple static site" vs. stateful auth/checkout, or later messages reversing earlier constraints). Every quote inside "contradictions" MUST appear verbatim in <client_request_data>. If no conflicts exist, return [].
+9. Every finding, checklist item, question, upcoming question, manual verification item, and contradiction MUST have "origin": "extracted".
 
 QUESTION CRAFT — CONCISE & JUDGE-WORTHY:
 - ZERO generic boilerplate: Never ask bare template questions like "What is your budget?", "What pages do you want?", or "What are your acceptance criteria?".

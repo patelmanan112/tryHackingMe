@@ -8,6 +8,7 @@ import type {
   RawLlmExtraction,
   UpcomingQuestion,
 } from "../../shared/schema.js";
+import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
 import { transcribeWithLocalWhisper } from "../services/localWhisper.js";
 import {
   ProviderUpstreamError,
@@ -292,7 +293,7 @@ const CONFIRMED_RULES: ConfirmedRule[] = [
   },
   {
     idKey: "api_integration",
-    pattern: /\b(API\s+integration|REST\s+API|GraphQL|webhook|CRM\s+sync|ERP\s+sync|Zapier)\b/i,
+    pattern: /\b(API\s+integration|REST\s+API|GraphQL|webhook|CRM\s+sync|ERP\s+sync|Zapier|real-time\s+inventory\s+sync|inventory\s+sync|two-way\s+sync)\b/i,
     category: "Integration",
     checklistTitle: (q) => `Implement ${q}`,
     explanation: (q) => `Client explicitly requested "${q}".`,
@@ -373,6 +374,23 @@ const CONFIRMED_RULES: ConfirmedRule[] = [
       blockerLevel: "medium",
       rationale: "Undefined reporting formulas often hide complex data aggregation requirements.",
       alreadySatisfiedBy: /\b(CSV\s+and\s+PDF|daily\s+rollup)\b/i,
+    },
+  },
+  {
+    idKey: "rbac_auth",
+    pattern: /\b(role-based\s+permissions|user\s+accounts|RBAC|SSO|multi-tenant)\b/i,
+    category: "Security & Access",
+    checklistTitle: (q) => `Implement ${q.toLowerCase()}`,
+    explanation: (q) => `Client explicitly requested "${q}".`,
+    specializedGap: {
+      category: "User Roles & Access Matrix",
+      explanation: (q) =>
+        `Exact user roles, permission boundaries, and tenant isolation rules for "${q}" are not defined. To be confirmed.`,
+      question: (q) =>
+        `For ${q.toLowerCase()}, which distinct user roles exist (e.g., admin, partner, viewer) and what data can each role edit or see?`,
+      blockerLevel: "high",
+      rationale: "Access-control boundaries affect database schema, API auth guards, and QA scope.",
+      alreadySatisfiedBy: /\b(admin\s+and\s+viewer|read-only\s+role|permission\s+matrix)\b/i,
     },
   },
   {
@@ -517,6 +535,16 @@ export class MockLlmAdapter implements LlmAdapter {
       return "Client: Hi team, we need to build a website with a gallery ASAP. We want a modern look and maybe a contact form later, let us know what you need from us.";
     }
 
+    if (process.env.DISABLE_LOCAL_WHISPER === "true") {
+      if (fallback) {
+        return fallback;
+      }
+      throw new ProviderUpstreamError(
+        "Local Whisper is disabled on this low-memory server (DISABLE_LOCAL_WHISPER=true). Switch engine to Gemini or Local -> Gemini, or add backup call notes.",
+        503
+      );
+    }
+
     try {
       const whisperText = await transcribeWithLocalWhisper(
         audioBuffer,
@@ -540,8 +568,13 @@ export class MockLlmAdapter implements LlmAdapter {
       if (fallback) {
         return fallback;
       }
+      const detail =
+        error instanceof Error && error.message
+          ? error.message.slice(0, 140)
+          : "unexpected decoder or model cache failure";
+      console.error(`[whisper] local_transcription_failed: ${detail}`);
       throw new ProviderUpstreamError(
-        "Local Whisper could not transcribe this audio recording.",
+        `Local Whisper could not transcribe this audio recording (${detail}). Try switching to Gemini -> Local or adding backup call notes.`,
         502
       );
     }
@@ -899,6 +932,8 @@ export class MockLlmAdapter implements LlmAdapter {
       },
     ];
 
+    const contradictions = detectDeterministicContradictions(requestText);
+
     const payload: RawLlmExtraction = {
       projectTitle,
       summary,
@@ -907,6 +942,7 @@ export class MockLlmAdapter implements LlmAdapter {
       questions: normalizedQuestions,
       upcomingQuestions,
       manualVerifications,
+      contradictions,
     };
 
     return JSON.stringify(payload);
