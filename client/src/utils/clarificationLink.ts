@@ -71,9 +71,11 @@ function base64UrlToBytes(token: string): Uint8Array {
   return bytes;
 }
 
-export function encodeClarificationSnapshot(
+const CLARIFY_SNAPSHOT_PREFIX = "briefready_clarify_snap_";
+
+export function buildClarificationSnapshot(
   brief: EditableBriefState
-): string {
+): ClarificationSnapshot {
   const confirmedPoints = brief.findings
     .filter((f) => f.status === "CONFIRMED")
     .slice(0, 12)
@@ -83,7 +85,7 @@ export function encodeClarificationSnapshot(
       text: f.quotes[0] ? `"${f.quotes[0]}" — ${f.explanation}` : f.explanation,
     }));
 
-  const payload: ClarificationSnapshot = {
+  return {
     v: 1,
     projectTitle: brief.projectTitle,
     summary: brief.summary,
@@ -97,19 +99,34 @@ export function encodeClarificationSnapshot(
       findingId: q.findingId,
     })),
   };
-
-  const json = JSON.stringify(payload);
-  return bytesToBase64Url(new TextEncoder().encode(json));
 }
 
-export function decodeClarificationSnapshot(
-  token: string
-): ClarificationSnapshot | null {
+export function saveClarificationSnapshotForProject(
+  projectId: string,
+  brief: EditableBriefState
+): void {
+  if (!projectId || typeof window === "undefined") return;
   try {
-    const clean = token.trim();
-    if (!clean) return null;
-    const json = new TextDecoder().decode(base64UrlToBytes(clean));
-    const parsed = JSON.parse(json) as Partial<ClarificationSnapshot>;
+    const snap = buildClarificationSnapshot(brief);
+    window.localStorage.setItem(
+      `${CLARIFY_SNAPSHOT_PREFIX}${projectId}`,
+      JSON.stringify(snap)
+    );
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function loadClarificationSnapshotForProject(
+  projectId: string
+): ClarificationSnapshot | null {
+  if (!projectId || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(
+      `${CLARIFY_SNAPSHOT_PREFIX}${projectId}`
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ClarificationSnapshot>;
     if (
       parsed.v !== 1 ||
       typeof parsed.projectTitle !== "string" ||
@@ -131,18 +148,155 @@ export function decodeClarificationSnapshot(
   }
 }
 
+const LEVEL_CHAR_TO_FULL: Record<string, BlockerLevel> = {
+  c: "critical",
+  h: "high",
+  m: "medium",
+  l: "low",
+};
+
+export function encodeClarificationSnapshot(
+  brief: EditableBriefState
+): string {
+  // Compact tuple payload keeps shareable URLs much shorter (~70% smaller)
+  const confirmedLabels = brief.findings
+    .filter((f) => f.status === "CONFIRMED")
+    .slice(0, 6)
+    .map((f) => f.quotes[0] ?? f.category);
+
+  const compactQuestions = brief.questions.map((q) => [
+    q.id,
+    q.rank,
+    q.blockerLevel[0] ?? "h",
+    q.question,
+    q.findingId ?? "",
+  ]);
+
+  const compactPayload = [
+    2,
+    brief.projectTitle.slice(0, 80),
+    confirmedLabels,
+    compactQuestions,
+  ];
+  return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(compactPayload)));
+}
+
+export function decodeClarificationSnapshot(
+  token: string
+): ClarificationSnapshot | null {
+  try {
+    const clean = token.trim();
+    if (!clean) return null;
+    const json = new TextDecoder().decode(base64UrlToBytes(clean));
+    const parsed = JSON.parse(json) as unknown;
+
+    // Support compact v2 tuple format
+    if (Array.isArray(parsed) && parsed[0] === 2 && typeof parsed[1] === "string") {
+      const confirmedLabels = Array.isArray(parsed[2]) ? (parsed[2] as string[]) : [];
+      const rawQuestions = Array.isArray(parsed[3]) ? (parsed[3] as unknown[][]) : [];
+      return {
+        v: 1,
+        projectTitle: parsed[1],
+        summary: "",
+        confirmedPoints: confirmedLabels.map((label, idx) => ({
+          id: `c${idx + 1}`,
+          category: "Confirmed",
+          text: String(label),
+        })),
+        questions: rawQuestions.map((row, idx) => ({
+          id: String(row[0] ?? `q${idx + 1}`),
+          rank: Number(row[1] ?? idx + 1),
+          blockerLevel: LEVEL_CHAR_TO_FULL[String(row[2] ?? "h")] ?? "high",
+          question: String(row[3] ?? ""),
+          rationale: "Needed to finalize scope and quote accurately.",
+          findingId: row[4] ? String(row[4]) : undefined,
+        })),
+      };
+    }
+
+    // Legacy v1 JSON object format
+    const obj = parsed as Partial<ClarificationSnapshot>;
+    if (
+      obj.v !== 1 ||
+      typeof obj.projectTitle !== "string" ||
+      !Array.isArray(obj.questions)
+    ) {
+      return null;
+    }
+    return {
+      v: 1,
+      projectTitle: obj.projectTitle,
+      summary: typeof obj.summary === "string" ? obj.summary : "",
+      confirmedPoints: Array.isArray(obj.confirmedPoints)
+        ? obj.confirmedPoints
+        : [],
+      questions: obj.questions,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const REPLY_PREFIX = "BRIEFREADY_REPLY_V1:";
 
 export function encodeClarificationReplyToken(
   reply: ClientClarificationReply
 ): string {
-  return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(reply)));
+  const compact = [
+    2,
+    reply.replyId ?? `rep_${Date.now()}`,
+    reply.clientName ?? "",
+    reply.answers
+      .filter((a) => a.answer.trim().length > 0)
+      .map((a) => [a.questionId, a.findingId ?? "", a.question, a.answer]),
+    reply.extraNotes ?? "",
+  ];
+  return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(compact)));
 }
 
 export function encodeClarificationReplyBlock(
   reply: ClientClarificationReply
 ): string {
   return `${REPLY_PREFIX}${encodeClarificationReplyToken(reply)}`;
+}
+
+function decodeReplyTokenPayload(rawToken: string): ClientClarificationReply | null {
+  const clean = decodeURIComponent(rawToken.trim().split(/[#&\s]/)[0] ?? "");
+  if (!clean) return null;
+  const json = new TextDecoder().decode(base64UrlToBytes(clean));
+  const parsed = JSON.parse(json) as unknown;
+
+  if (Array.isArray(parsed) && parsed[0] === 2) {
+    const rows = Array.isArray(parsed[3]) ? (parsed[3] as unknown[][]) : [];
+    return {
+      v: 1,
+      replyId: String(parsed[1] ?? `rep_${Date.now()}`),
+      projectTitle: "Client Reply",
+      respondedAt: new Date().toISOString(),
+      clientName: parsed[2] ? String(parsed[2]) : undefined,
+      answers: rows.map((row) => ({
+        questionId: String(row[0] ?? ""),
+        findingId: row[1] ? String(row[1]) : undefined,
+        question: String(row[2] ?? "Client clarification"),
+        answer: String(row[3] ?? ""),
+      })),
+      extraNotes: parsed[4] ? String(parsed[4]) : undefined,
+    };
+  }
+
+  const obj = parsed as Partial<ClientClarificationReply>;
+  if (obj.v === 1 && Array.isArray(obj.answers)) {
+    return {
+      v: 1,
+      replyId: obj.replyId,
+      projectTitle: obj.projectTitle ?? "Client Reply",
+      respondedAt: obj.respondedAt ?? new Date().toISOString(),
+      clientName: obj.clientName,
+      answers: obj.answers,
+      extraNotes: obj.extraNotes,
+    };
+  }
+  return null;
 }
 
 export function parseClarificationReplyInput(
@@ -152,37 +306,32 @@ export function parseClarificationReplyInput(
   if (!trimmed) return null;
 
   try {
-    // 1. Support full return URL containing ?reply=...
-    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.includes("?reply=")) {
-      const qIdx = trimmed.indexOf("reply=");
-      if (qIdx !== -1) {
-        const token = trimmed.slice(qIdx + "reply=".length).split("&")[0] ?? "";
-        const json = new TextDecoder().decode(
-          base64UrlToBytes(decodeURIComponent(token))
-        );
-        const parsed = JSON.parse(json) as ClientClarificationReply;
-        if (parsed.v === 1 && Array.isArray(parsed.answers)) {
-          return parsed;
-        }
-      }
+    // 1. Support full or partial return URL containing ?reply=... or ?r=...
+    const paramMatch = trimmed.match(/[?&](?:reply|r)=([^&#\s]+)/i);
+    if (paramMatch?.[1]) {
+      const decoded = decodeReplyTokenPayload(paramMatch[1]);
+      if (decoded) return decoded;
     }
 
     // 2. Support prefixed token BRIEFREADY_REPLY_V1:<base64url>
     if (trimmed.startsWith(REPLY_PREFIX)) {
-      const token = trimmed.slice(REPLY_PREFIX.length).trim();
-      const json = new TextDecoder().decode(base64UrlToBytes(token));
-      const parsed = JSON.parse(json) as ClientClarificationReply;
-      if (parsed.v === 1 && Array.isArray(parsed.answers)) {
-        return parsed;
-      }
+      const decoded = decodeReplyTokenPayload(trimmed.slice(REPLY_PREFIX.length));
+      if (decoded) return decoded;
     }
 
-    // 3. Support raw JSON payload
+    // 3. Support raw base64url token pasted directly without prefix
+    if (/^[A-Za-z0-9_-]{24,}$/.test(trimmed)) {
+      const decoded = decodeReplyTokenPayload(trimmed);
+      if (decoded) return decoded;
+    }
+
+    // 4. Support raw JSON payload
     if (trimmed.startsWith("{")) {
       const parsed = JSON.parse(trimmed) as Partial<ClientClarificationReply>;
       if (Array.isArray(parsed.answers)) {
         return {
           v: 1,
+          replyId: parsed.replyId,
           projectTitle: parsed.projectTitle ?? "Client Reply",
           respondedAt: parsed.respondedAt ?? new Date().toISOString(),
           clientName: parsed.clientName,
@@ -207,26 +356,29 @@ export function parseClarificationReplyFlexible(
   if (structured) return structured;
 
   const trimmed = raw.trim();
-  if (!trimmed || openQuestions.length === 0) return null;
+  if (!trimmed) return null;
 
-  // Support plain line-by-line answers (e.g. "1. Answer..." or one answer per line)
+  // Support plain line-by-line answers (e.g. "1. Answer...", "A1: ...", or any plain notes)
   const lines = trimmed
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
-    .filter((l) => !/^q\d*[:.\s]/i.test(l));
+    .filter((l) => !/^(?:Q\d*\s*[:\-]|Question\s+\d+\s*:)/i.test(l));
 
-  if (lines.length === 0) return null;
-
+  const effectiveLines = lines.length > 0 ? lines : [trimmed];
   const answers: ClientClarificationAnswer[] = [];
-  for (let idx = 0; idx < lines.length && idx < openQuestions.length; idx++) {
-    const q = openQuestions[idx]!;
-    const cleaned = lines[idx]!.replace(/^(?:\d+[.)]\s*|A\d*[:.\s-]+)/i, "").trim();
+
+  for (let idx = 0; idx < effectiveLines.length; idx++) {
+    const cleaned = effectiveLines[idx]!
+      .replace(/^(?:\d+[.)]\s*|A\d*\s*[:.\-]\s*)/i, "")
+      .trim();
     if (!cleaned) continue;
+
+    const q = openQuestions[idx];
     answers.push({
-      questionId: q.id,
-      findingId: q.findingId,
-      question: q.question,
+      questionId: q?.id ?? `note_${idx + 1}`,
+      findingId: q?.findingId,
+      question: q?.question ?? "Client clarification note",
       answer: cleaned,
     });
   }
@@ -235,7 +387,7 @@ export function parseClarificationReplyFlexible(
 
   return {
     v: 1,
-    replyId: `manual_${Date.now()}`,
+    replyId: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     projectTitle,
     respondedAt: new Date().toISOString(),
     answers,

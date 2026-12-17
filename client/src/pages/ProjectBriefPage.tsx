@@ -46,11 +46,12 @@ export function ProjectBriefPage() {
     }
   }, [entry, setActiveProjectId]);
 
-  const replyParam = searchParams.get("reply");
+  const replyParam = searchParams.get("r") ?? searchParams.get("reply");
   useEffect(() => {
     if (!entry || !replyParam || typeof window === "undefined") return;
     importClarificationReply(entry.id, window.location.href);
     const next = new URLSearchParams(searchParams);
+    next.delete("r");
     next.delete("reply");
     setSearchParams(next, { replace: true });
   }, [entry, replyParam, importClarificationReply, searchParams, setSearchParams]);

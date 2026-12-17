@@ -32,6 +32,7 @@ function AnimatedRoutes() {
         <Route path="/project/:projectId/evidence" element={<EvidencePage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/clarify" element={<ClarifyPage />} />
+        <Route path="/clarify/:projectId" element={<ClarifyPage />} />
         <Route path="/benchmark" element={<BenchmarkPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />

@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Copy, FileCheck2, Link2, Send } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   CLARIFY_CHANNEL_NAME,
   PENDING_REPLY_PREFIX,
@@ -9,6 +9,7 @@ import {
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationReplyToken,
+  loadClarificationSnapshotForProject,
   type ClarificationSnapshot,
   type ClientClarificationReply,
 } from "../utils/clarificationLink.js";
@@ -51,11 +52,18 @@ const SAMPLE_SNAPSHOT: ClarificationSnapshot = {
 };
 
 export function ClarifyPage() {
+  const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("d") ?? "";
-  const projectId = searchParams.get("pid") ?? "";
+  const token = searchParams.get("s") ?? searchParams.get("d") ?? "";
+  const projectId = routeProjectId ?? searchParams.get("pid") ?? "";
 
-  const decoded = useMemo(() => decodeClarificationSnapshot(token), [token]);
+  const decoded = useMemo(() => {
+    const fromStorage = projectId
+      ? loadClarificationSnapshotForProject(projectId)
+      : null;
+    if (fromStorage) return fromStorage;
+    return decodeClarificationSnapshot(token);
+  }, [projectId, token]);
   const snapshot = decoded ?? SAMPLE_SNAPSHOT;
   const isDemoMode = !decoded;
 
@@ -107,11 +115,13 @@ export function ClarifyPage() {
         setSyncedConnected(false);
       }
 
-      const nextPath = `/project/${encodeURIComponent(projectId)}?reply=${encodeURIComponent(replyToken)}`;
+      const nextPath = `/project/${encodeURIComponent(projectId)}`;
       setReturnPath(nextPath);
-      setReturnUrl(`${window.location.origin}${nextPath}`);
+      setReturnUrl(
+        `${window.location.origin}${nextPath}?r=${encodeURIComponent(replyToken)}`
+      );
     } else if (typeof window !== "undefined") {
-      const fallbackUrl = `${window.location.origin}/?reply=${encodeURIComponent(replyToken)}`;
+      const fallbackUrl = `${window.location.origin}/?r=${encodeURIComponent(replyToken)}`;
       setReturnPath(null);
       setReturnUrl(fallbackUrl);
     }
