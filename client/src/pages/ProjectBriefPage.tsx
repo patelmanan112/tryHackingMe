@@ -1,15 +1,14 @@
+import { ArrowRight, FileSearch } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type {
   BlockerLevel,
-  Finding,
   ManualVerificationItem,
   RankedQuestion,
   UpcomingQuestion,
 } from "../../../shared/schema.js";
 import { BriefEditor } from "../components/BriefEditor.js";
 import { ContradictionsPanel } from "../components/ContradictionsPanel.js";
-import { FindingsSection } from "../components/FindingsSection.js";
 import { HighlightableRequest } from "../components/HighlightableRequest.js";
 import { ProjectThreadPanel } from "../components/ProjectThreadPanel.js";
 import { ScopeClarityMeter } from "../components/ScopeClarityMeter.js";
@@ -18,6 +17,7 @@ import { useBriefSession } from "../context/BriefSessionContext.js";
 
 export function ProjectBriefPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     history,
@@ -35,9 +35,6 @@ export function ProjectBriefPage() {
     [history, projectId]
   );
 
-  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
-    () => entry?.brief.findings[0]?.id ?? null
-  );
   const [selectedContradictionId, setSelectedContradictionId] = useState<
     string | null
   >(null);
@@ -45,11 +42,6 @@ export function ProjectBriefPage() {
   useEffect(() => {
     if (entry) {
       setActiveProjectId(entry.id);
-      setSelectedFindingId((prev) =>
-        entry.brief.findings.some((f) => f.id === prev)
-          ? prev
-          : entry.brief.findings[0]?.id ?? null
-      );
       setSelectedContradictionId(null);
     }
   }, [entry, setActiveProjectId]);
@@ -94,49 +86,12 @@ export function ProjectBriefPage() {
   }
 
   const { brief, submittedText, warnings, messages } = entry;
-  const selectedFinding =
-    brief.findings.find((f) => f.id === selectedFindingId) ?? null;
   const selectedContradiction =
     brief.contradictions.find((c) => c.id === selectedContradictionId) ?? null;
 
-  const handleUpdateFinding = (id: string, patch: Partial<Finding>) => {
-    updateProjectBrief(entry.id, (prev) => {
-      const updatedFindings = prev.findings.map((f) =>
-        f.id === id ? { ...f, ...patch, origin: "user" as const } : f
-      );
-      const confirmedIds = new Set(
-        updatedFindings
-          .filter((f) => f.status === "CONFIRMED")
-          .map((f) => f.id)
-      );
-      const updatedChecklist = prev.checklist.map((item) => {
-        if (!item.findingIds.includes(id)) return item;
-        return {
-          ...item,
-          findingIds: item.findingIds.filter((fid) => confirmedIds.has(fid)),
-          origin: "user" as const,
-        };
-      });
-      return {
-        ...prev,
-        findings: updatedFindings,
-        checklist: updatedChecklist,
-      };
-    });
-  };
-
-  const handleAddUserFinding = (newFinding: Omit<Finding, "id" | "origin">) => {
-    updateProjectBrief(entry.id, (prev) => {
-      const newId = `u${prev.findings.length + 1}`;
-      return {
-        ...prev,
-        findings: [
-          ...prev.findings,
-          { ...newFinding, id: newId, origin: "user" },
-        ],
-      };
-    });
-  };
+  const confirmedCount = brief.findings.filter((f) => f.status === "CONFIRMED").length;
+  const unclearCount = brief.findings.filter((f) => f.status === "UNCLEAR").length;
+  const missingCount = brief.findings.filter((f) => f.status === "MISSING").length;
 
   return (
     <div className="space-y-4">
@@ -180,21 +135,15 @@ export function ProjectBriefPage() {
           <HighlightableRequest
             originalText={submittedText}
             sourceType={brief.sourceType}
-            selectedFinding={selectedFinding}
+            selectedFinding={null}
             selectedContradiction={selectedContradiction}
-            onClearSelection={() => {
-              setSelectedFindingId(null);
-              setSelectedContradictionId(null);
-            }}
+            onClearSelection={() => setSelectedContradictionId(null)}
           />
 
           <ContradictionsPanel
             contradictions={brief.contradictions}
             selectedContradictionId={selectedContradictionId}
-            onSelectContradiction={(id) => {
-              setSelectedContradictionId(id);
-              setSelectedFindingId(null);
-            }}
+            onSelectContradiction={(id) => setSelectedContradictionId(id)}
           />
 
           <ScopeDiffPanel
@@ -206,16 +155,28 @@ export function ProjectBriefPage() {
             }
           />
 
-          <FindingsSection
-            findings={brief.findings}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={(id) => {
-              setSelectedFindingId(id);
-              setSelectedContradictionId(null);
-            }}
-            onUpdateFinding={handleUpdateFinding}
-            onAddUserFinding={handleAddUserFinding}
-          />
+          <section className="paper-panel flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#1F1B16]/10 bg-[#EFE9DF]/70 text-[#1F1B16]">
+                <FileSearch size={17} strokeWidth={1.6} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-[14px] font-medium text-[#1F1B16]">
+                  Evidence findings ({brief.findings.length})
+                </h2>
+                <p className="font-mono text-[12px] text-[#5E554A]">
+                  {confirmedCount} confirmed · {unclearCount} unclear · {missingCount} missing
+                </p>
+              </div>
+            </div>
+            <Link
+              to={`/project/${entry.id}/evidence`}
+              className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3.5 text-[13px] font-medium"
+            >
+              <span>View evidence</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </section>
         </div>
 
         <div className="lg:sticky lg:top-20">
@@ -267,7 +228,9 @@ export function ProjectBriefPage() {
                 ],
               }))
             }
-            onSelectFinding={(fid) => setSelectedFindingId(fid)}
+            onSelectFinding={(fid) =>
+              navigate(`/project/${entry.id}/evidence?finding=${encodeURIComponent(fid)}`)
+            }
             onUpdateQuestion={(id, patch: Partial<RankedQuestion>) =>
               updateProjectBrief(entry.id, (prev) => ({
                 ...prev,

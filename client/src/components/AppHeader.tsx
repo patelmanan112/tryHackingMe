@@ -133,35 +133,13 @@ export function AppHeader() {
           role="status"
           className="border-t border-[#B45309]/20 bg-[#FFFBEB] px-6 py-2 text-[12px] text-[#92400E] sm:px-8"
         >
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5">
-              <AlertTriangle size={14} className="shrink-0 text-[#B45309]" aria-hidden="true" />
-              <span>
-                <strong>Not logged in:</strong> project data will{" "}
-                <strong>not</strong> be stored and clears on reload. Log in or
-                register to save briefs under your unique User ID.
-              </span>
-            </span>
-            <span className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={loginDemoUser}
-                className="rounded-[6px] border border-[#1D4ED8]/30 bg-white px-2 py-0.5 font-medium text-[#1D4ED8] hover:bg-[#EFF6FF]"
-              >
-                1-Click Demo User
-              </button>
-              <Link
-                to="/login"
-                className="font-medium text-[#1D4ED8] underline underline-offset-2"
-              >
-                Log in
-              </Link>
-              <Link
-                to="/register"
-                className="font-medium text-[#1D4ED8] underline underline-offset-2"
-              >
-                Register free
-              </Link>
+          <div className="mx-auto flex max-w-[1440px] items-center gap-1.5">
+            <AlertTriangle size={14} className="shrink-0 text-[#B45309]" aria-hidden="true" />
+            <span>
+              <strong>Not logged in:</strong> project data will{" "}
+              <strong>not</strong> be stored and clears on reload. Log in,
+              register, or click <strong>Demo user</strong> above to save briefs
+              under a unique User ID.
             </span>
           </div>
         </div>

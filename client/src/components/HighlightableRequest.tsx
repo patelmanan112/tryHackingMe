@@ -96,7 +96,7 @@ export function HighlightableRequest({
             </span>
           )
         ) : (
-          <span>Select a finding below to highlight its verbatim quotes</span>
+          <span>Select a finding or risk flag to highlight its verbatim quotes</span>
         )}
       </div>
 

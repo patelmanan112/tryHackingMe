@@ -11,6 +11,7 @@ import { BriefSessionProvider } from "./context/BriefSessionContext.js";
 import { AuthPage } from "./pages/AuthPage.js";
 import { BenchmarkPage } from "./pages/BenchmarkPage.js";
 import { ClarifyPage } from "./pages/ClarifyPage.js";
+import { EvidencePage } from "./pages/EvidencePage.js";
 import { HistoryPage } from "./pages/HistoryPage.js";
 import { IntakePage } from "./pages/IntakePage.js";
 import { ProjectBriefPage } from "./pages/ProjectBriefPage.js";
@@ -28,6 +29,7 @@ function AnimatedRoutes() {
       <Routes location={location}>
         <Route path="/" element={<IntakePage />} />
         <Route path="/project/:projectId" element={<ProjectBriefPage />} />
+        <Route path="/project/:projectId/evidence" element={<EvidencePage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/clarify" element={<ClarifyPage />} />
         <Route path="/benchmark" element={<BenchmarkPage />} />
