@@ -2,237 +2,292 @@
 
 # BriefReady
 
-**Evidence-backed scope clarification studio for freelancers and small teams.**
+### Know what the client actually asked for, before you quote.
 
-Turn messy client messages or discovery call recordings into verified findings, source-highlighted verbatim quotes, a confirmed-only deliverables checklist, and blocker-ranked clarifying questions—before you quote.
+An evidence-backed scope studio for freelancers and small teams.
+Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-[![Tests](https://img.shields.io/badge/tests-38%20passed-166534?style=flat-square)](#testing--verification)
-[![Benchmark](https://img.shields.io/badge/benchmark-32%2F32%20passed-1D4ED8?style=flat-square)](#3-automated-32-case-benchmark--regression-scorecard)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-1D4ED8?style=flat-square)](#tech-stack)
-[![Storage](https://img.shields.io/badge/storage-ephemeral%20session-5E554A?style=flat-square)](#privacy--security-guardrails)
-[![Providers](https://img.shields.io/badge/LLM-Gemini%20%7C%20OpenAI%20%7C%20Anthropic%20%7C%20Local%20Whisper-1F1B16?style=flat-square)](#tech-stack)
+**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Final round document](docs/BriefReady_Round3_Final.pdf)**
 
-<br />
+Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 
-<img src="docs/briefready-home.png" alt="BriefReady Intake Studio — Warm Drafting Paper UI" width="100%" />
+<img src="docs/briefready-home.png" alt="BriefReady intake screen" width="100%" />
 
 </div>
 
 ---
 
-## Why BriefReady
+## Contents
 
-Most scope disputes start before a project begins: a client writes *"Build a website with a gallery ASAP"*, assumptions silently turn into unpaid deliverables, and estimates go out before critical unknowns are settled.
-
-**BriefReady** isolates raw client wording as untrusted data, verifies every extracted claim against the exact source text on the server, and refuses to promote unverified or ambiguous items into your deliverables checklist.
-
----
-
-## Key Capabilities
-
-### 1. Strict Evidence Classification & Verbatim Quote Checking
-- **`CONFIRMED`** — Explicit requirements backed by at least one exact verbatim substring in the input or call transcript.
-- **`UNCLEAR`** — Vague, subjective, or conflicting wording (*"ASAP"*, *"modern"*, *"WordPress or React"*) quoted inline for clarification.
-- **`MISSING`** — Unsettled requirements with no invented quotes, explicitly labeled **`To be confirmed`**.
-- **Automatic Downgrade (`quoteChecker.ts`)** — Every `CONFIRMED` quote returned by an LLM is checked verbatim against the submitted source text. If any quote fails exact verification, the finding is automatically downgraded to `UNCLEAR`, flagged `NEEDS REVIEW`, and stripped from all deliverables checklist references.
-
-### 2. Confirmed-Only Checklist & Blocker-Ranked Questions
-- **Confirmed-Only Deliverables**: Checklist items can only reference verified `CONFIRMED` finding IDs (enforced by Zod `superRefine` rules in `shared/schema.ts`).
-- **Blocker Priority**: Clarifying questions are ranked strictly in descending severity (`critical` -> `high` -> `medium` -> `low`), focused on the top blockers first, with `Asked` tracking and stage-gated **Upcoming / Next-Call Questions**.
-- **Manual Verifications, Milestones & Exclusions**: Plan internal verification tasks, phase milestones, and out-of-scope exclusions inside `BriefEditor` without contaminating client-confirmed items.
-
-### 3. Live Voice Recording, Audio Upload & Offline Whisper STT
-- **Browser Mic & File Upload (`AudioIntakePanel.tsx`)**: Record live microphone audio via `MediaRecorder` or upload `.mp3`, `.wav`, `.webm`, `.m4a`, or `.ogg` clips (up to **10 MB** in memory), plus a built-in **24/7 Motorcycle Shop Demo Call** (`client/public/demo/motorcycle-shop-call.wav`).
-- **Multimodal Gemini + Local Offline Whisper Fallback (`localWhisper.ts`)**:
-  - Uses Gemini multimodal `inlineData` (or OpenAI Whisper) when external providers are active.
-  - Runs **`Xenova/whisper-tiny.en`** (`@huggingface/transformers` + bundled `ffmpeg-static` + `wavefile`) locally on your CPU in offline `mock` mode or whenever an upstream provider returns `HTTP 503` / outage errors.
-- **Real-Time Progress Ticker (`AnalysisScanner.tsx`)**: Displays live percentage progress and second-by-second status updates while transcribing and extracting findings.
-
-### 4. Multi-Project Session Threads, Selectable Engines & 503 Resilience
-- **Session History & Follow-Up Replies**: Manage multiple active briefs in memory across `/`, `/project/:projectId`, and `/history`, append client follow-up replies to re-evaluate combined threads, and export clean **Markdown** (`.md` download or clipboard copy).
-- **Three Selectable Engines on Intake (`analyzeService.ts`)**:
-  - **`Local → Gemini`** *(Default)*: Runs the local heuristic analyzer + local Whisper STT first; automatically escalates to Google Gemini if the local model cannot extract concrete scope or fails.
-  - **`Gemini → Local`**: Runs Google Gemini first and transparently falls back to the local analyzer (`Response by local server (not Gemini)`) on transient `HTTP 503` / `429` errors.
-  - **`Local only`**: Runs 100% offline with zero external API calls.
-- **Cold-Start Warm-Up**: Automatically wakes sleeping cloud backends (such as Render free tier) on page load and shows live status notices when startup takes more than a few seconds.
-
-### 5. Human Oversight & Clear Ownership Boundaries
-- Every generated brief is explicitly labeled **`Draft · manual review required`**—the client remains the sole authority on unresolved scope.
-- User-added or edited titles, summaries, findings, checklist items, questions, milestones, and exclusions are clearly tagged (`User-edited · not client-confirmed`) so team edits never impersonate client confirmation.
-
-### 6. Round 3 Deliverables & Client Handoff Exports
-- **Client Clarification Link & `v1 → v2` Scope Diff Tracker (`/clarify`, `ScopeDiffPanel.tsx`)**: Share a zero-account read-only clarification URL containing confirmed scope and ranked blocker questions; import the client's `BRIEFREADY_REPLY_V1` response or return URL back into the studio to promote resolved items into confirmed scope and compute an explicit **`v1 → v2` Scope Diff** with clarity progression.
-- **Cross-Message Contradiction & Hidden Risk Detector (`contradictionDetector.ts`, `ContradictionsPanel.tsx`)**: Detects conflicting constraints within requests or across follow-up threads (e.g., rush deadlines vs. complex ERP/HIPAA scope, micro-budgets vs. custom platforms, static framing vs. stateful checkout, or cross-message deadline reversals) with quote-verified evidence and click-to-highlight support.
-- **Confirmed Scope `.docx`, `.pdf` & Shareable Client Notes (`exportBriefDocs.ts`)**: Export confirmed client deliverables, verbatim evidence quotes, checklist items, and auto-generated **Shareable Client Notes** (assumptions, risk mitigations, and remaining blocker questions) as formatted **Word (`.docx`)**, **PDF (`.pdf`)**, Markdown (`.md`), or clipboard text.
-- **Automated 32-Case Benchmark & Regression Scorecard (`/benchmark`, `npm run benchmark`)**: Evaluates 32 vague, contradictory, spoken-call, and adversarial prompt-injection cases, proving **100% verbatim quote precision** and **0% unsupported confirmation leakage** across both the Local Analyzer and a synthetic Hallucination-Stress Provider.
+- [The problem](#the-problem)
+- [Our solution](#our-solution)
+- [Try it in 2 minutes](#try-it-in-2-minutes)
+- [What makes it different](#what-makes-it-different)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Testing and benchmark](#testing-and-benchmark)
+- [Privacy and security](#privacy-and-security)
+- [Tech stack](#tech-stack)
+- [Run it locally](#run-it-locally)
+- [API](#api)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Team](#team)
 
 ---
 
-## Privacy & Security Guardrails
+## The problem
 
-- **No Database or Persistence**: Zero database, user accounts, email integrations, or automatic client messaging. All project history lives strictly in browser memory and clears on reload; uploaded audio is parsed via `multer.memoryStorage()` and never stored.
-- **No Request Text Logging**: Client messages, transcripts, and audio bytes are never written to console or error logs.
-- **Prompt Injection Defense**: Client requests are wrapped inside `<client_request_data>` tags and treated strictly as data—never instructions.
-- **Server-Side Keys & Hard Limits**: API keys stay strictly on the server; `POST /api/analyze` enforces JSON size limits (`32kb`), character bounds (`MAX_REQUEST_CHARS=10000`), audio upload caps (`10 MB`), sliding-window IP rate limiting (`RATE_LIMIT_MAX=20` per `60s`), and HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
+A client writes: *"Build a website with a gallery ASAP."*
 
----
+What does "ASAP" mean? How many pages? Who supplies the photos? What is the budget? Freelancers often fill these gaps with assumptions, send a quote, and discover the mismatch halfway through the project. The result is unpaid work, missed deadlines and disputes.
 
-## Architecture & Project Structure
+A general AI chatbot can summarise the message, but it can also add requirements the client never mentioned, and they read just as confidently as the real ones.
 
-```text
-cracker/
-├── client/                         # React 19 + Vite + Tailwind CSS v4 frontend
-│   ├── public/demo/
-│   │   └── motorcycle-shop-call.wav # Built-in demo call audio clip
-│   └── src/
-│       ├── components/             # AppHeader, AudioIntakePanel, AnalysisScanner,
-│       │                           # BriefEditor, ContradictionsPanel, FindingsSection,
-│       │                           # HighlightableRequest, ProjectThreadPanel, ScopeClarityMeter, ScopeDiffPanel
-│       ├── context/                # BriefSessionContext (session state, threads & clarification import)
-│       ├── data/                   # benchmarkScorecard.json
-│       ├── pages/                  # IntakePage (/), ProjectBriefPage (/project/:id),
-│       │                           # ClarifyPage (/clarify), HistoryPage (/history), BenchmarkPage (/benchmark)
-│       └── utils/                  # highlightQuotes, formatCopy, exportBriefDocs, clarificationLink, projectHistory
-├── server/                         # Node.js + Express backend
-│   ├── adapters/                   # mockAdapter, geminiAdapter, openaiAdapter, anthropicAdapter
-│   ├── middleware/                 # rateLimiter
-│   ├── prompts/                    # extractionPrompt (text & audio transcription prompts)
-│   ├── services/                   # analyzeService, contradictionDetector, localWhisper, benchmarkRunner
-│   ├── validation/                 # quoteChecker (verbatim verification + downgrade + contradiction merge)
-│   ├── app.ts                      # Express app & POST /api/analyze endpoint
-│   ├── boot.mjs                    # Low-memory production launcher (dist-server or tsx fallback)
-│   └── index.ts                    # Server entrypoint
-├── shared/                         # Shared runtime contracts & provider metadata
-│   ├── schema.ts                   # Zod schemas & cross-field invariants
-│   └── providerInfo.ts             # Public non-secret provider metadata
-├── docs/
-│   ├── briefready-home.png         # Front UI screenshot
-│   ├── BENCHMARK_SCORECARD.md      # Generated 32-case regression scorecard report
-│   └── BriefReady_Round3_Final.pdf # Final Round 3 product submission PDF
-├── tests/                          # Vitest unit & Supertest integration suites
-├── .env.example                    # Safe environment configuration template
-└── package.json
-```
+## Our solution
 
----
+BriefReady sorts every finding into one of three states:
 
-## Tech Stack
-
-| Layer | Technologies |
-| --- | --- |
-| **Frontend** | React 19, React Router v7, Vite 6, Tailwind CSS v4, Framer Motion, Lucide React |
-| **Backend** | Node.js, Express 4, Multer (in-memory uploads), Zod |
-| **Cloud LLMs** | Google Gemini (`gemini-3.5-flash-lite` default), OpenAI (`gpt-4o-mini`), Anthropic (`claude-3-5-haiku-latest`) |
-| **Local Offline Models** | `@huggingface/transformers` (`Xenova/whisper-tiny.en`), `ffmpeg-static`, `wavefile`, heuristic `MockLlmAdapter` |
-| **Testing** | Vitest 3, Supertest 7, TypeScript `5.7` (`tsc --noEmit`) |
-
----
-
-## API Endpoint
-
-BriefReady exposes a single analysis endpoint: **`POST /api/analyze`**
-
-- **Text mode (`application/json`)**: `{ "text": "Build a website with a gallery ASAP." }`
-- **Audio mode (`multipart/form-data`)**: `audio` file field + optional `fallbackTranscript` field
-- **Response (`200 OK`)**: Zod-validated `AnalyzedBrief` containing `projectTitle`, `summary`, `findings`, `checklist`, `questions`, `upcomingQuestions`, `manualVerifications`, `sourceType`, optional `transcript`, `isDraft: true`, `requiresManualReview: true`, `warnings`, and `provider`.
-- **Error Responses**: `400` (`INVALID_INPUT`, `INVALID_JSON`, `INVALID_AUDIO_UPLOAD`), `413` (`PAYLOAD_TOO_LARGE`, `AUDIO_TOO_LARGE`), `422` (no speech detected), `429` (`RATE_LIMITED` with `Retry-After`), `501` (provider lacks audio support), `502` (`MALFORMED_MODEL_OUTPUT` / upstream error when fallback is disabled), `503` (`PROVIDER_NOT_CONFIGURED`).
-
----
-
-## Quick Start
-
-### 1. Install Dependencies
-
-```bash
-npm install
-```
-
-### 2. Configure Environment (Optional)
-
-BriefReady works out of the box with `LLM_PROVIDER=mock` (local Whisper STT + deterministic domain extractor) without any API keys. To use Gemini, OpenAI, or Anthropic, copy `.env.example` to `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Key environment variables in `.env.example`:
-
-| Variable | Default | Purpose |
+| Status | Meaning | Example from the sentence above |
 | --- | --- | --- |
-| `PORT` | `3001` | Backend Express server port |
-| `NODE_ENV` | `development` | Set `production` to serve built `client/dist` |
-| `LLM_PROVIDER` | `mock` | `mock` \| `gemini` \| `openai` \| `anthropic` |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Google Gemini credentials & model |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI credentials & model |
-| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | `claude-3-5-haiku-latest` | Anthropic credentials & model |
-| `LOCAL_WHISPER_MODEL` | `Xenova/whisper-tiny.en` | Local ONNX Whisper speech-to-text model |
-| `DISABLE_LOCAL_WHISPER` | `false` | Set `true` on tight 512 MB hosts to route audio straight to Gemini |
-| `MAX_REQUEST_CHARS` | `10000` | Maximum input/transcript character count |
-| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX` | `60000` / `20` | Sliding-window rate limit per IP |
-| `CORS_ORIGIN` | `*` | Allowed frontend origins for split Vercel + Render/Railway deployment |
-| `VITE_API_BASE_URL` | *(empty)* | Deployed backend URL for split Vercel builds |
-| `VITE_LLM_PROVIDER` | `mock` | Initial UI provider label hint |
+| **CONFIRMED** | The client said it. An exact quote backs it. | "website", "gallery" |
+| **UNCLEAR** | The client said it, but it cannot be estimated yet. | "ASAP" |
+| **MISSING** | The client never said it. No quote is invented. | Budget, pages, content ownership |
 
-### 3. Run in Development
+Only **CONFIRMED** findings can enter the extracted deliverables checklist. Everything else becomes a question, ranked by how badly it blocks the project.
 
-Starts Express (`http://localhost:3001`) and Vite (`http://localhost:5173`) concurrently:
+---
+
+## Try it in 2 minutes
+
+Open **[code-cracker.vercel.app](https://code-cracker.vercel.app/)**.
+
+1. Click **Demo account**. No sign-up is needed, and a sample motorcycle shop project is preloaded.
+2. On the home page, paste this and click **Analyze request**:
+   ```text
+   Build a clinic appointment booking system with Stripe checkout ASAP. Needs to look modern and be affordable.
+   ```
+3. Check the results:
+   - Booking, Stripe checkout and clinic are **confirmed** with quotes.
+   - "ASAP", "modern" and "affordable" are **unclear**.
+   - Questions about the deadline, payments and healthcare compliance come first.
+   - A risk flag notes the tight budget against custom booking features.
+4. Click a finding to see its quote highlighted in the original message.
+5. In the scope diff panel, use **Auto-Fill Sample** to simulate a client reply and watch the brief move from v1 to v2.
+6. Export the confirmed scope as Word, PDF or Markdown.
+
+> The results in step 3 come from the local analyzer. If a request is escalated to Gemini, wording and categories may differ.
+
+---
+
+## What makes it different
+
+**1. The server checks the quotes. It does not trust the model.**
+Every quote on a CONFIRMED finding must appear character for character in the client's text or transcript. If it does not, the finding is downgraded to UNCLEAR, flagged for review and removed from the checklist. See [`server/validation/quoteChecker.ts`](server/validation/quoteChecker.ts).
+
+**2. The rules are enforced in code, not only in the prompt.**
+Zod schemas in [`shared/schema.ts`](shared/schema.ts) reject output where a checklist item points at an unconfirmed finding, a MISSING finding carries a quote, or questions are out of priority order.
+
+**3. It works with no API key.**
+A rule-based analyzer and a local Whisper speech-to-text model run on the server, so a cloud outage does not stop the demo.
+
+**4. It closes the loop with the client.**
+Send a clarification link, the client answers the open questions without an account, and you see exactly what changed between v1 and v2.
+
+**5. A person stays in charge.**
+Every brief is labelled *Draft · manual review required*, and edits by the team are tagged so they never pass as client confirmation.
+
+---
+
+## Features
+
+### Intake
+- Paste a client message (up to 10,000 characters) or pick a sample.
+- Record from the microphone or upload MP3, WAV, WebM, M4A or OGG audio (up to 10 MB).
+- Built-in demo call clip about a 24/7 motorcycle repair shop.
+- Three engine choices:
+
+| Engine | Behaviour |
+| --- | --- |
+| **Local → Gemini** (default) | Runs the local analyzer first and escalates to Gemini if it cannot extract a clear scope |
+| **Gemini → Local** | Runs Gemini first and falls back to the local analyzer if Gemini fails |
+| **Local only** | Makes no calls to an external AI provider |
+
+### Analysis
+- Confirmed, unclear and missing findings with quote highlighting
+- Scope clarity meter and a separate evidence view
+- Clarifying questions ranked `critical` → `high` → `medium` → `low`, plus next-call questions
+- Contradiction and hidden-risk flags, such as a rush deadline against a complex system, or a changed deadline across messages
+
+### Workspace
+- Editable brief with checklist, manual verification tasks, milestones and exclusions
+- Follow-up messages added to the same project thread
+- Project history
+- Demo account, register and log in (see [limitations](#known-limitations))
+
+### Client handoff
+- Clarification link where the client answers questions and leaves a rating
+- Replies import into the project and produce a **v1 → v2 scope diff**
+- Export to `.docx`, `.pdf`, `.md` or clipboard, including shareable client notes
+
+---
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Client message or call audio] --> B[Rate limit and size checks]
+    B --> C{Audio?}
+    C -- Yes --> D[Transcribe: Gemini, OpenAI or local Whisper]
+    C -- No --> E[Analyzer: local rules or cloud LLM]
+    D --> E
+    E --> F[Validate JSON shape, one retry if malformed]
+    F --> G[Verify every quote against the source]
+    G --> H[Detect contradictions and risks]
+    H --> I[Editable draft brief]
+    I --> J[Client clarification link]
+    J --> K[v1 to v2 scope diff]
+```
+
+---
+
+## Testing and benchmark
 
 ```bash
+npm test            # 42 tests in 9 files
+npm run typecheck
+npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
+```
+
+The 32-case regression suite has 8 cases each of vague requests, contradictions, call transcripts and prompt-injection attempts.
+
+| Suite | Cases passed | Unsupported confirmations | Checklist confirmed-only |
+| --- | --- | --- | --- |
+| Local analyzer | 32/32 | 0% | 100% |
+| Hallucination-stress harness | 32/32 | 0% | 100% |
+
+The stress harness deliberately injects an invented requirement and checklist item into each response, to show that the verification layer removes them.
+
+**What this does and does not show:** these are regression cases written by our team. They show that the safety rules hold on those inputs. They are not a measure of accuracy on unseen client messages, and the table does not include a live cloud model.
+
+---
+
+## Privacy and security
+
+- **No server database.** The server does not store client text or audio. Uploads are held in memory; local audio decoding uses temporary files that are deleted after use.
+- **Browser storage.** Signed-in and demo users have projects saved in this browser's `localStorage`. Guest projects are not saved. Clarification data also passes through `localStorage` and the link itself.
+- **External providers.** With a Gemini or other cloud engine, including escalation from the default engine, client text or audio is sent to that provider. Choose **Local only** to avoid this. Browser-based live captions, where used, may be processed by the browser vendor.
+- **No request logging.** Client wording and audio are not written to server logs.
+- **Prompt injection.** Client text is wrapped as data for the model, and output must pass schema and quote checks.
+- **Limits.** 32 KB JSON body, 10,000 characters, 10 MB audio, 20 requests per minute per IP.
+- **Server-side keys** and security headers (`nosniff`, `X-Frame-Options: DENY`, `no-referrer`).
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, React Router 7, Vite 6, Tailwind CSS 4, Framer Motion, Lucide |
+| Backend | Node.js, Express 4, Multer, Zod |
+| AI | Google Gemini (`gemini-3.5-flash-lite` default), OpenAI, Anthropic |
+| Local AI | `Xenova/whisper-tiny.en`, `ffmpeg-static`, rule-based analyzer |
+| Export | `docx`, `jsPDF` |
+| Testing | Vitest, Supertest, TypeScript |
+
+---
+
+## Run it locally
+
+```bash
+git clone https://github.com/patelmanan112/tryHackingMe.git
+cd tryHackingMe
+npm install
+cp .env.example .env    # optional
 npm run dev
 ```
 
-### 4. Build & Run in Production
+Frontend: `http://localhost:5173` · API: `http://localhost:3001`
+
+No API key is needed with the default `LLM_PROVIDER=mock`. The first local audio transcription downloads the Whisper model (about 40 MB).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `mock` | `mock`, `gemini`, `openai` or `anthropic` |
+| `GEMINI_API_KEY` | empty | Needed for Gemini and for escalation |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | empty | Other providers |
+| `DISABLE_LOCAL_WHISPER` | `false` | Set `true` on low-memory hosts |
+| `CORS_ORIGIN` | `*` | Allowed frontend origin |
+| `VITE_API_BASE_URL` | empty | Backend URL when frontend and API are deployed separately |
+
+Production:
 
 ```bash
 npm run build
 NODE_ENV=production npm start
 ```
 
-On Windows PowerShell:
-
-```powershell
-npm run build
-$env:NODE_ENV="production"; npm start
-```
-
 ---
 
-## Testing & Verification
+## API
 
-Run all unit, benchmark, and API integration tests (`vitest run`):
-
-```bash
-npm test
-```
-
-Run the standalone **32-case regression scorecard generator** (outputs [docs/BENCHMARK_SCORECARD.md](docs/BENCHMARK_SCORECARD.md) and updates the `/benchmark` UI data):
+`POST /api/analyze`
 
 ```bash
-npm run benchmark
+curl -X POST http://localhost:3001/api/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Build a website with a gallery ASAP.","strategy":"local-only"}'
 ```
 
-Test coverage across **8 test suites (38 tests)**:
-- `tests/schema.test.ts` — Zod contracts, confirmed-only checklist enforcement, and blocker rank ordering
-- `tests/quoteChecker.test.ts` — Verbatim quote checking, downgrade to `UNCLEAR`, checklist pruning, and contradiction verification
-- `tests/projectHistory.test.ts` — Session history tracking and multi-message thread updates
-- `tests/uiUtils.test.ts` — Quote highlight segmenting and Markdown/question clipboard formatters
-- `tests/round3Features.test.ts` — Client Clarification Link round-trip encoding, `v1 → v2` scope diff transitions, shareable client notes, `.docx` Word blob, and `.pdf` export verification
-- `tests/benchmark.test.ts` — Automated 32-case regression scorecard (100% pass rate, 0% unsupported confirmation leakage, 100% prompt-injection safety)
-- `tests/localWhisper.test.ts` — Stereo WAV to 16 kHz mono `Float32Array` PCM decoding via `ffmpeg-static`
-- `tests/api.test.ts` — `POST /api/analyze` end-to-end checks (required test case, retry on malformed LLM output, prompt injection resistance, rate limits, audio uploads, `DISABLE_LOCAL_WHISPER=true` Gemini audio escalation, HTTP 503 local fallback, natural-language timelines, and zero request logging)
+For audio, send `multipart/form-data` with an `audio` file field. The response is a validated brief with findings, checklist, questions, contradictions, warnings and provider details.
 
-Run TypeScript typechecking:
-
-```bash
-npm run typecheck
-```
-
----
-
-## Contributors
-
-| GitHub | Role |
+| Status | Meaning |
 | --- | --- |
-| [@Aryansabasana](https://github.com/Aryansabasana) | UI Development & Experience |
-| [@kamleshchandela](https://github.com/kamleshchandela) | Backend Architecture, Verification & Testing |
-| [@patelmanan112](https://github.com/patelmanan112) | LLM Adapters, Prompting & Local Whisper STT |
+| 400 | Invalid input or upload |
+| 413 | Text body or audio too large |
+| 422 | No speech detected |
+| 429 | Rate limited |
+| 501 / 502 / 503 | Provider unsupported, failed or not configured |
+
+---
+
+## Project structure
+
+```text
+client/    React app: pages, components, session context, export utilities
+server/    Express API, LLM adapters, analysis services, quote verification
+shared/    Zod schemas used by both client and server
+tests/     Unit, API and benchmark tests
+docs/      Scorecard, screenshot and round submissions
+```
+
+Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/clarify` client view · `/benchmark` · `/login`
+
+---
+
+## Known limitations
+
+- **Accounts are a browser-only demo.** They separate projects on one device. They are not secure authentication and do not sync between devices.
+- **Client replies sync automatically only within the same browser.** Across devices, the client copies the return link and sends it back.
+- **A matching quote proves the words exist, not that they were interpreted correctly.** Review every brief.
+- **The local analyzer is rule-based** and is weaker than a cloud model on unusual phrasing.
+- **Local speech-to-text is English only.**
+- **Clarification links are not encrypted.** Anyone with the link can read what it contains.
+
+## Roadmap
+
+- **Agency integrations:** Slack, Linear and Notion export, with opt-in encrypted sync
+- **Sign-off trail:** signed scope records and multi-stakeholder approvals
+- **Wider evaluation:** scheduled benchmarks across providers on 100+ industry scenarios
+- **Real authentication** and server-backed client replies
+
+---
+
+## Team
+
+| Member | Contribution |
+| --- | --- |
+| [Aryan Sabasana](https://github.com/Aryansabasana) | UI, accessibility, routing, brief editor |
+| [Manan Patel](https://github.com/patelmanan112) | LLM adapters, extraction prompts, local Whisper |
+| [Kamlesh Chandela](https://github.com/kamleshchandela) | Backend API, quote verification, schemas, testing |
