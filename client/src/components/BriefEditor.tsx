@@ -199,9 +199,9 @@ export function BriefEditor({
     window.setTimeout(() => setCopyFeedback(null), 3000);
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     try {
-      downloadConfirmedBriefPdf(brief, { provider });
+      await downloadConfirmedBriefPdf(brief, { provider });
       setCopyFeedback("Downloaded confirmed scope & client notes (.pdf)");
     } catch {
       setCopyFeedback("Could not generate .pdf file");

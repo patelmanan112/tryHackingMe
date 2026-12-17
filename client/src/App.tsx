@@ -1,4 +1,5 @@
 import { MotionConfig, motion } from "framer-motion";
+import { Suspense, lazy } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -8,13 +9,42 @@ import {
 } from "react-router-dom";
 import { AppHeader } from "./components/AppHeader.js";
 import { BriefSessionProvider } from "./context/BriefSessionContext.js";
-import { AuthPage } from "./pages/AuthPage.js";
-import { BenchmarkPage } from "./pages/BenchmarkPage.js";
-import { ClarifyPage } from "./pages/ClarifyPage.js";
-import { EvidencePage } from "./pages/EvidencePage.js";
-import { HistoryPage } from "./pages/HistoryPage.js";
-import { IntakePage } from "./pages/IntakePage.js";
-import { ProjectBriefPage } from "./pages/ProjectBriefPage.js";
+
+const AuthPage = lazy(() =>
+  import("./pages/AuthPage.js").then((m) => ({ default: m.AuthPage }))
+);
+const BenchmarkPage = lazy(() =>
+  import("./pages/BenchmarkPage.js").then((m) => ({ default: m.BenchmarkPage }))
+);
+const ClarifyPage = lazy(() =>
+  import("./pages/ClarifyPage.js").then((m) => ({ default: m.ClarifyPage }))
+);
+const EvidencePage = lazy(() =>
+  import("./pages/EvidencePage.js").then((m) => ({ default: m.EvidencePage }))
+);
+const HistoryPage = lazy(() =>
+  import("./pages/HistoryPage.js").then((m) => ({ default: m.HistoryPage }))
+);
+const IntakePage = lazy(() =>
+  import("./pages/IntakePage.js").then((m) => ({ default: m.IntakePage }))
+);
+const ProjectBriefPage = lazy(() =>
+  import("./pages/ProjectBriefPage.js").then((m) => ({
+    default: m.ProjectBriefPage,
+  }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[240px] items-center justify-center text-[13px] text-[#7B7266]"
+    >
+      Loading view…
+    </div>
+  );
+}
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -26,18 +56,20 @@ function AnimatedRoutes() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
-      <Routes location={location}>
-        <Route path="/" element={<IntakePage />} />
-        <Route path="/project/:projectId" element={<ProjectBriefPage />} />
-        <Route path="/project/:projectId/evidence" element={<EvidencePage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/clarify" element={<ClarifyPage />} />
-        <Route path="/clarify/:projectId" element={<ClarifyPage />} />
-        <Route path="/benchmark" element={<BenchmarkPage />} />
-        <Route path="/login" element={<AuthPage />} />
-        <Route path="/register" element={<AuthPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes location={location}>
+          <Route path="/" element={<IntakePage />} />
+          <Route path="/project/:projectId" element={<ProjectBriefPage />} />
+          <Route path="/project/:projectId/evidence" element={<EvidencePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/clarify" element={<ClarifyPage />} />
+          <Route path="/clarify/:projectId" element={<ClarifyPage />} />
+          <Route path="/benchmark" element={<BenchmarkPage />} />
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="/register" element={<AuthPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </motion.div>
   );
 }
@@ -53,13 +85,15 @@ function AppShell() {
     return (
       <div className="min-h-screen bg-[#F7F4EE]">
         <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
-          <Routes location={location}>
-            <Route path="/client-answer" element={<ClarifyPage />} />
-            <Route path="/client-answer/:projectId" element={<ClarifyPage />} />
-            <Route path="/clarify" element={<ClarifyPage />} />
-            <Route path="/clarify/:projectId" element={<ClarifyPage />} />
-            <Route path="*" element={<ClarifyPage />} />
-          </Routes>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes location={location}>
+              <Route path="/client-answer" element={<ClarifyPage />} />
+              <Route path="/client-answer/:projectId" element={<ClarifyPage />} />
+              <Route path="/clarify" element={<ClarifyPage />} />
+              <Route path="/clarify/:projectId" element={<ClarifyPage />} />
+              <Route path="*" element={<ClarifyPage />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
     );

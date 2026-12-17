@@ -147,7 +147,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     const docxBlob = await createConfirmedBriefDocxBlob(brief, meta);
     expect(docxBlob.size).toBeGreaterThan(1000);
 
-    const pdfBlob = createConfirmedBriefPdfBlob(brief, meta);
+    const pdfBlob = await createConfirmedBriefPdfBlob(brief, meta);
     expect(pdfBlob.size).toBeGreaterThan(500);
     const pdfHeader = await pdfBlob.slice(0, 5).text();
     expect(pdfHeader).toBe("%PDF-");
