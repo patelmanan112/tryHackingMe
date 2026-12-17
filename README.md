@@ -6,10 +6,11 @@
 
 Turn messy client messages or discovery call recordings into verified findings, source-highlighted verbatim quotes, a confirmed-only deliverables checklist, and blocker-ranked clarifying questions—before you quote.
 
-[![Tests](https://img.shields.io/badge/tests-29%20passed-166534?style=flat-square)](#testing--verification)
+[![Tests](https://img.shields.io/badge/tests-38%20passed-166534?style=flat-square)](#testing--verification)
+[![Benchmark](https://img.shields.io/badge/benchmark-32%2F32%20passed-1D4ED8?style=flat-square)](#3-automated-32-case-benchmark--regression-scorecard)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-1D4ED8?style=flat-square)](#tech-stack)
-[![Storage](https://img.shields.io/badge/storage-in--memory%20only-5E554A?style=flat-square)](#privacy--security-guardrails)
-[![Providers](https://img.shields.io/badge/LLM-Gemini%20%7C%20OpenAI%20%7C%20Anthropic%20%7C%20Local%20Whisper-1F1B16?style=flat-square)](#swappable-llm--audio-adapters)
+[![Storage](https://img.shields.io/badge/storage-ephemeral%20session-5E554A?style=flat-square)](#privacy--security-guardrails)
+[![Providers](https://img.shields.io/badge/LLM-Gemini%20%7C%20OpenAI%20%7C%20Anthropic%20%7C%20Local%20Whisper-1F1B16?style=flat-square)](#tech-stack)
 
 <br />
 
@@ -59,6 +60,12 @@ Most scope disputes start before a project begins: a client writes *"Build a web
 - Every generated brief is explicitly labeled **`Draft · manual review required`**—the client remains the sole authority on unresolved scope.
 - User-added or edited titles, summaries, findings, checklist items, questions, milestones, and exclusions are clearly tagged (`User-edited · not client-confirmed`) so team edits never impersonate client confirmation.
 
+### 6. Round 3 Deliverables & Client Handoff Exports
+- **Client Clarification Link & `v1 → v2` Scope Diff Tracker (`/clarify`, `ScopeDiffPanel.tsx`)**: Share a zero-account read-only clarification URL containing confirmed scope and ranked blocker questions; import the client's `BRIEFREADY_REPLY_V1` response or return URL back into the studio to promote resolved items into confirmed scope and compute an explicit **`v1 → v2` Scope Diff** with clarity progression.
+- **Cross-Message Contradiction & Hidden Risk Detector (`contradictionDetector.ts`, `ContradictionsPanel.tsx`)**: Detects conflicting constraints within requests or across follow-up threads (e.g., rush deadlines vs. complex ERP/HIPAA scope, micro-budgets vs. custom platforms, static framing vs. stateful checkout, or cross-message deadline reversals) with quote-verified evidence and click-to-highlight support.
+- **Confirmed Scope `.docx`, `.pdf` & Shareable Client Notes (`exportBriefDocs.ts`)**: Export confirmed client deliverables, verbatim evidence quotes, checklist items, and auto-generated **Shareable Client Notes** (assumptions, risk mitigations, and remaining blocker questions) as formatted **Word (`.docx`)**, **PDF (`.pdf`)**, Markdown (`.md`), or clipboard text.
+- **Automated 32-Case Benchmark & Regression Scorecard (`/benchmark`, `npm run benchmark`)**: Evaluates 32 vague, contradictory, spoken-call, and adversarial prompt-injection cases, proving **100% verbatim quote precision** and **0% unsupported confirmation leakage** across both the Local Analyzer and a synthetic Hallucination-Stress Provider.
+
 ---
 
 ## Privacy & Security Guardrails
@@ -79,24 +86,29 @@ cracker/
 │   │   └── motorcycle-shop-call.wav # Built-in demo call audio clip
 │   └── src/
 │       ├── components/             # AppHeader, AudioIntakePanel, AnalysisScanner,
-│       │                           # BriefEditor, FindingsSection, HighlightableRequest,
-│       │                           # ProjectThreadPanel, ScopeClarityMeter
-│       ├── context/                # BriefSessionContext (in-memory session & threads)
-│       ├── pages/                  # IntakePage (/), ProjectBriefPage (/project/:id), HistoryPage (/history)
-│       └── utils/                  # highlightQuotes, formatCopy, projectHistory
+│       │                           # BriefEditor, ContradictionsPanel, FindingsSection,
+│       │                           # HighlightableRequest, ProjectThreadPanel, ScopeClarityMeter, ScopeDiffPanel
+│       ├── context/                # BriefSessionContext (session state, threads & clarification import)
+│       ├── data/                   # benchmarkScorecard.json
+│       ├── pages/                  # IntakePage (/), ProjectBriefPage (/project/:id),
+│       │                           # ClarifyPage (/clarify), HistoryPage (/history), BenchmarkPage (/benchmark)
+│       └── utils/                  # highlightQuotes, formatCopy, exportBriefDocs, clarificationLink, projectHistory
 ├── server/                         # Node.js + Express backend
 │   ├── adapters/                   # mockAdapter, geminiAdapter, openaiAdapter, anthropicAdapter
 │   ├── middleware/                 # rateLimiter
 │   ├── prompts/                    # extractionPrompt (text & audio transcription prompts)
-│   ├── services/                   # analyzeService (retry + fallback), localWhisper (ONNX Whisper + ffmpeg)
-│   ├── validation/                 # quoteChecker (verbatim verification + downgrade)
+│   ├── services/                   # analyzeService, contradictionDetector, localWhisper, benchmarkRunner
+│   ├── validation/                 # quoteChecker (verbatim verification + downgrade + contradiction merge)
 │   ├── app.ts                      # Express app & POST /api/analyze endpoint
+│   ├── boot.mjs                    # Low-memory production launcher (dist-server or tsx fallback)
 │   └── index.ts                    # Server entrypoint
 ├── shared/                         # Shared runtime contracts & provider metadata
 │   ├── schema.ts                   # Zod schemas & cross-field invariants
 │   └── providerInfo.ts             # Public non-secret provider metadata
 ├── docs/
-│   └── briefready-home.png         # Front UI screenshot
+│   ├── briefready-home.png         # Front UI screenshot
+│   ├── BENCHMARK_SCORECARD.md      # Generated 32-case regression scorecard report
+│   └── BriefReady_Round3_Final.pdf # Final Round 3 product submission PDF
 ├── tests/                          # Vitest unit & Supertest integration suites
 ├── .env.example                    # Safe environment configuration template
 └── package.json
@@ -154,8 +166,12 @@ Key environment variables in `.env.example`:
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI credentials & model |
 | `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | `claude-3-5-haiku-latest` | Anthropic credentials & model |
 | `LOCAL_WHISPER_MODEL` | `Xenova/whisper-tiny.en` | Local ONNX Whisper speech-to-text model |
+| `DISABLE_LOCAL_WHISPER` | `false` | Set `true` on tight 512 MB hosts to route audio straight to Gemini |
 | `MAX_REQUEST_CHARS` | `10000` | Maximum input/transcript character count |
 | `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX` | `60000` / `20` | Sliding-window rate limit per IP |
+| `CORS_ORIGIN` | `*` | Allowed frontend origins for split Vercel + Render/Railway deployment |
+| `VITE_API_BASE_URL` | *(empty)* | Deployed backend URL for split Vercel builds |
+| `VITE_LLM_PROVIDER` | `mock` | Initial UI provider label hint |
 
 ### 3. Run in Development
 
@@ -183,19 +199,27 @@ $env:NODE_ENV="production"; npm start
 
 ## Testing & Verification
 
-Run all unit and API integration tests (`vitest run`):
+Run all unit, benchmark, and API integration tests (`vitest run`):
 
 ```bash
 npm test
 ```
 
-Test coverage across **6 test suites (29 tests)**:
+Run the standalone **32-case regression scorecard generator** (outputs [docs/BENCHMARK_SCORECARD.md](docs/BENCHMARK_SCORECARD.md) and updates the `/benchmark` UI data):
+
+```bash
+npm run benchmark
+```
+
+Test coverage across **8 test suites (38 tests)**:
 - `tests/schema.test.ts` — Zod contracts, confirmed-only checklist enforcement, and blocker rank ordering
-- `tests/quoteChecker.test.ts` — Verbatim quote checking, downgrade to `UNCLEAR`, and checklist pruning
+- `tests/quoteChecker.test.ts` — Verbatim quote checking, downgrade to `UNCLEAR`, checklist pruning, and contradiction verification
 - `tests/projectHistory.test.ts` — Session history tracking and multi-message thread updates
 - `tests/uiUtils.test.ts` — Quote highlight segmenting and Markdown/question clipboard formatters
+- `tests/round3Features.test.ts` — Client Clarification Link round-trip encoding, `v1 → v2` scope diff transitions, shareable client notes, `.docx` Word blob, and `.pdf` export verification
+- `tests/benchmark.test.ts` — Automated 32-case regression scorecard (100% pass rate, 0% unsupported confirmation leakage, 100% prompt-injection safety)
 - `tests/localWhisper.test.ts` — Stereo WAV to 16 kHz mono `Float32Array` PCM decoding via `ffmpeg-static`
-- `tests/api.test.ts` — `POST /api/analyze` end-to-end checks (required test case, retry on malformed LLM output, prompt injection resistance, rate limits, audio uploads, HTTP 503 local fallback, natural-language timelines, and zero request logging)
+- `tests/api.test.ts` — `POST /api/analyze` end-to-end checks (required test case, retry on malformed LLM output, prompt injection resistance, rate limits, audio uploads, `DISABLE_LOCAL_WHISPER=true` Gemini audio escalation, HTTP 503 local fallback, natural-language timelines, and zero request logging)
 
 Run TypeScript typechecking:
 
