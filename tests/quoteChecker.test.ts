@@ -222,4 +222,79 @@ describe("Quote Checker & Reconciliation", () => {
       }
     }
   });
+
+  it("requires whole-word/phrase boundaries so 'app' fails inside 'happy' and strips invented platforms/services from checklist titles", () => {
+    const bakeryInput = "I am happy with my bakery.";
+    const extraction: RawLlmExtraction = {
+      projectTitle: "Bakery Brief",
+      summary: "Summary",
+      findings: [
+        {
+          id: "f1",
+          category: "Deliverable",
+          status: "CONFIRMED",
+          quotes: ["app"], // Substring inside "happy" — must NOT match!
+          explanation: "Client wants an app.",
+          origin: "extracted",
+        },
+        {
+          id: "f2",
+          category: "Business",
+          status: "CONFIRMED",
+          quotes: ["bakery"],
+          explanation: "Bakery business confirmed.",
+          origin: "extracted",
+        },
+      ],
+      checklist: [
+        {
+          id: "c1",
+          title: "Build iOS app with Stripe payments",
+          findingIds: ["f1"],
+          origin: "extracted",
+          completed: false,
+        },
+        {
+          id: "c2",
+          title: "Build iOS app with Stripe payments for bakery",
+          findingIds: ["f2"],
+          origin: "extracted",
+          completed: false,
+        },
+      ],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [
+        {
+          id: "contra_bad",
+          title: "Substring contradiction",
+          severity: "high",
+          category: "Scope",
+          explanation: "Uses substring 'app'.",
+          quotes: ["app"],
+          recommendation: "Drop it.",
+          origin: "extracted",
+        },
+      ],
+    };
+
+    const result = verifyAndReconcileExtraction(extraction, bakeryInput);
+
+    // f1 ("app" inside "happy") must be downgraded and c1 removed
+    const f1 = result.findings.find((f) => f.id === "f1");
+    expect(f1?.status).toBe("UNCLEAR");
+    expect(f1?.quotes).toEqual([]);
+    expect(result.checklist.some((c) => c.id === "c1")).toBe(false);
+
+    // c2 referenced confirmed f2 ("bakery") but invented iOS & Stripe — title must be sanitized
+    const c2 = result.checklist.find((c) => c.id === "c2");
+    expect(c2).toBeTruthy();
+    expect(c2?.title.toLowerCase()).toContain("bakery");
+    expect(c2?.title).not.toMatch(/\biOS\b|\bStripe\b/i);
+    expect(result.warnings.some((w) => w.includes("c2") || w.includes("Build iOS app"))).toBe(true);
+
+    // Contradiction relying on substring "app" must be dropped
+    expect(result.contradictions.some((c) => c.title === "Substring contradiction")).toBe(false);
+  });
 });

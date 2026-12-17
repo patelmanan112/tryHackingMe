@@ -14,6 +14,85 @@ import {
   extractNegatedExclusions,
 } from "./negation.js";
 
+const WORD_CHAR_RE = /[\p{L}\p{N}_]/u;
+
+function prevCharAt(text: string, index: number): string | null {
+  if (index <= 0) return null;
+  const code = text.codePointAt(index - 1);
+  if (code === undefined) return null;
+  // Handle surrogate pairs cleanly
+  if (index >= 2) {
+    const high = text.charCodeAt(index - 2);
+    const low = text.charCodeAt(index - 1);
+    if (high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) {
+      return text.slice(index - 2, index);
+    }
+  }
+  return String.fromCodePoint(code);
+}
+
+function nextCharAt(text: string, index: number): string | null {
+  if (index >= text.length) return null;
+  const code = text.codePointAt(index);
+  return code === undefined ? null : String.fromCodePoint(code);
+}
+
+/**
+ * Verifies that `quote` appears verbatim in `inputText` on whole-word / whole-phrase
+ * boundaries (Unicode-aware and punctuation safe), rejecting partial-word substrings
+ * such as "app" inside "happy".
+ */
+export function containsExactWholePhrase(
+  inputText: string,
+  quote: string,
+  caseInsensitive = false
+): boolean {
+  if (!quote) return false;
+  const haystack = caseInsensitive ? inputText.toLowerCase() : inputText;
+  const needle = caseInsensitive ? quote.toLowerCase() : quote;
+
+  const chars = Array.from(needle);
+  const firstChar = chars[0];
+  const lastChar = chars[chars.length - 1];
+  const needLeftBoundary = Boolean(firstChar && WORD_CHAR_RE.test(firstChar));
+  const needRightBoundary = Boolean(lastChar && WORD_CHAR_RE.test(lastChar));
+
+  let from = 0;
+  while (from <= haystack.length - needle.length) {
+    const idx = haystack.indexOf(needle, from);
+    if (idx === -1) return false;
+
+    const prev = prevCharAt(haystack, idx);
+    const next = nextCharAt(haystack, idx + needle.length);
+    const leftOk = !needLeftBoundary || prev === null || !WORD_CHAR_RE.test(prev);
+    const rightOk = !needRightBoundary || next === null || !WORD_CHAR_RE.test(next);
+
+    if (leftOk && rightOk) {
+      return true;
+    }
+    from = idx + 1;
+  }
+
+  return false;
+}
+
+const CHECKLIST_TECH_TERMS_RE =
+  /\b(iOS(?:\s+app)?|Android(?:\s+app)?|React\s+Native|Flutter|Swift|Kotlin|WordPress|Shopify|Webflow|Wix|Squarespace|React|Next\.?js|Vue|Angular|Node\.?js|Django|Laravel|Stripe|PayPal|Razorpay|Square|Twilio|SendGrid|Mailchimp|HubSpot|Salesforce|Zapier|Firebase|Supabase|AWS|Azure|GCP|PostgreSQL|Postgres|MongoDB|MySQL|GraphQL|OAuth|SAML|SSO|MFA|2FA|HIPAA|SOC\s?2|GDPR|CRM|ERP|CMS|MLS|IDX|OpenAI|Gemini|Claude|chatbot|mobile\s+app|admin\s+dashboard|admin\s+panel|booking\s+system|e-?commerce|gallery|blog|login|authentication|payments?|analytics|API)\b/gi;
+
+function findUnverifiedChecklistTerms(title: string, inputText: string): string[] {
+  const unverified: string[] = [];
+  for (const m of title.matchAll(CHECKLIST_TECH_TERMS_RE)) {
+    const term = m[0];
+    if (!term) continue;
+    if (!containsExactWholePhrase(inputText, term, true)) {
+      if (!unverified.includes(term)) {
+        unverified.push(term);
+      }
+    }
+  }
+  return unverified;
+}
+
 export interface ReconciliationResult {
   findings: Finding[];
   checklist: ChecklistItem[];
@@ -51,7 +130,7 @@ export function verifyAndReconcileExtraction(
     let hasUnmatchedQuote = false;
 
     for (const quote of finding.quotes) {
-      if (quote.length > 0 && inputText.includes(quote)) {
+      if (quote.length > 0 && containsExactWholePhrase(inputText, quote)) {
         if (!validQuotes.includes(quote)) {
           validQuotes.push(quote);
         }
@@ -119,12 +198,30 @@ export function verifyAndReconcileExtraction(
     findings.filter((f) => f.status === "CONFIRMED").map((f) => f.id)
   );
 
+  const findingById = new Map(findings.map((f) => [f.id, f]));
+
   const checklist: ChecklistItem[] = [];
   for (const item of extraction.checklist) {
     const validFindingIds = item.findingIds.filter((id) => confirmedIds.has(id));
     if (validFindingIds.length > 0) {
+      const unverifiedTerms = findUnverifiedChecklistTerms(item.title, inputText);
+      let safeTitle = item.title;
+      if (unverifiedTerms.length > 0) {
+        const verifiedQuotes = validFindingIds
+          .flatMap((id) => findingById.get(id)?.quotes ?? [])
+          .filter((q, idx, arr) => arr.indexOf(q) === idx);
+        safeTitle =
+          verifiedQuotes.length > 0
+            ? `Deliver confirmed scope: ${verifiedQuotes.join(", ")}`
+            : "Deliver confirmed scope item";
+        warnings.push(
+          `Checklist item "${item.id}" ("${item.title}") named unverified terms (${unverifiedTerms.join(", ")}) not found in client text and was replaced with "${safeTitle}".`
+        );
+      }
+
       checklist.push({
         ...item,
+        title: safeTitle,
         findingIds: validFindingIds,
         origin: "extracted",
       });
@@ -180,7 +277,10 @@ export function verifyAndReconcileExtraction(
   const verifiedContradictions: ContradictionFlag[] = [];
   for (const flag of extraction.contradictions ?? []) {
     const validQuotes = flag.quotes.filter(
-      (q, i, arr) => q.length > 0 && inputText.includes(q) && arr.indexOf(q) === i
+      (q, i, arr) =>
+        q.length > 0 &&
+        containsExactWholePhrase(inputText, q) &&
+        arr.indexOf(q) === i
     );
     if (validQuotes.length === 0) {
       warnings.push(
