@@ -108,6 +108,22 @@ export type ManualVerificationItem = z.infer<
   typeof ManualVerificationItemSchema
 >;
 
+export const ContradictionSeveritySchema = z.enum(["critical", "high", "medium"]);
+export type ContradictionSeverity = z.infer<typeof ContradictionSeveritySchema>;
+
+export const ContradictionFlagSchema = z.object({
+  id: z.string().trim().min(1),
+  title: z.string().trim().min(1),
+  severity: ContradictionSeveritySchema,
+  category: z.string().trim().min(1),
+  explanation: z.string().trim().min(1),
+  quotes: z.array(z.string().min(1)).default([]),
+  recommendation: z.string().trim().min(1),
+  origin: OriginSchema.default("extracted"),
+});
+
+export type ContradictionFlag = z.infer<typeof ContradictionFlagSchema>;
+
 export const SourceTypeSchema = z.enum(["text", "audio"]);
 export type SourceType = z.infer<typeof SourceTypeSchema>;
 
@@ -224,6 +240,7 @@ export const RawLlmExtractionSchema = z
     questions: z.array(RankedQuestionSchema),
     upcomingQuestions: z.array(UpcomingQuestionSchema).default([]),
     manualVerifications: z.array(ManualVerificationItemSchema).default([]),
+    contradictions: z.array(ContradictionFlagSchema).default([]),
   })
   .superRefine((data, ctx) => {
     validateFindingsChecklistAndQuestions(data, ctx, {
@@ -242,6 +259,7 @@ export const AnalyzedBriefSchema = z
     questions: z.array(RankedQuestionSchema),
     upcomingQuestions: z.array(UpcomingQuestionSchema).default([]),
     manualVerifications: z.array(ManualVerificationItemSchema).default([]),
+    contradictions: z.array(ContradictionFlagSchema).default([]),
     sourceType: SourceTypeSchema.default("text"),
     transcript: z.string().optional(),
     isDraft: z.literal(true),

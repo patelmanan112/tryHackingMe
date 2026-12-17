@@ -64,7 +64,7 @@ describe("POST /api/analyze", () => {
           projectTitle: "Website",
           summary: "Simple site.",
           findings: [
-            {
+            { 
               id: "f1",
               category: "Deliverable",
               status: "CONFIRMED",
@@ -483,5 +483,52 @@ describe("POST /api/analyze", () => {
     expect(geminiCalls).toBe(1);
 
     warnSpy.mockRestore();
+  });
+
+  it("escalates audio directly to Gemini when DISABLE_LOCAL_WHISPER=true and surfaces contradictions on multi-constraint threads", async () => {
+    const prevDisableWhisper = process.env.DISABLE_LOCAL_WHISPER;
+    process.env.DISABLE_LOCAL_WHISPER = "true";
+
+    const fakeGeminiAudio: LlmAdapter = {
+      info: getProviderPublicInfo("gemini"),
+      async transcribeAudio() {
+        return "We need a multi-vendor marketplace with Stripe Connect ready next week on a tight budget.";
+      },
+      async extractFindings(text) {
+        return new MockLlmAdapter().extractFindings(text);
+      },
+    };
+
+    try {
+      const app = createApp({
+        adapter: new MockLlmAdapter(),
+        geminiAdapter: fakeGeminiAudio,
+      });
+
+      const res = await request(app)
+        .post("/api/analyze")
+        .attach("audio", Buffer.alloc(512, 7), {
+          filename: "call.webm",
+          contentType: "audio/webm",
+        })
+        .field("strategy", "local-first");
+
+      expect(res.status).toBe(200);
+      const parsed = AnalyzedBriefSchema.parse(res.body);
+      expect(parsed.sourceType).toBe("audio");
+      expect(parsed.warnings[0]).toContain("Local Whisper is disabled");
+      expect(parsed.contradictions.length).toBeGreaterThanOrEqual(2);
+      for (const c of parsed.contradictions) {
+        for (const q of c.quotes) {
+          expect(parsed.transcript?.includes(q)).toBe(true);
+        }
+      }
+    } finally {
+      if (prevDisableWhisper === undefined) {
+        delete process.env.DISABLE_LOCAL_WHISPER;
+      } else {
+        process.env.DISABLE_LOCAL_WHISPER = prevDisableWhisper;
+      }
+    }
   });
 });

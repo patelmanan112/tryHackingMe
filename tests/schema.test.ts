@@ -83,6 +83,7 @@ function makeValidExtraction(): RawLlmExtraction {
     ],
     upcomingQuestions: [],
     manualVerifications: [],
+    contradictions: [],
   };
 }
 

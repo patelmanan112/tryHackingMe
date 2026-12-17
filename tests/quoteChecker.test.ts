@@ -39,6 +39,7 @@ describe("Quote Checker & Reconciliation", () => {
       questions: [],
       upcomingQuestions: [],
       manualVerifications: [],
+      contradictions: [],
     };
 
     const result = verifyAndReconcileExtraction(extraction, sourceInput);
@@ -89,6 +90,7 @@ describe("Quote Checker & Reconciliation", () => {
       questions: [],
       upcomingQuestions: [],
       manualVerifications: [],
+      contradictions: [],
     };
 
     const result = verifyAndReconcileExtraction(extraction, sourceInput);
@@ -131,6 +133,7 @@ describe("Quote Checker & Reconciliation", () => {
       questions: [],
       upcomingQuestions: [],
       manualVerifications: [],
+      contradictions: [],
     };
 
     const result = verifyAndReconcileExtraction(extraction, sourceInput);
@@ -157,11 +160,66 @@ describe("Quote Checker & Reconciliation", () => {
       questions: [],
       upcomingQuestions: [],
       manualVerifications: [],
+      contradictions: [],
     };
 
     const result = verifyAndReconcileExtraction(extraction, sourceInput);
     expect(result.findings[0]?.status).toBe("UNCLEAR");
     expect(result.findings[0]?.quotes).toEqual(["ASAP"]);
     expect(result.findings[0]?.flaggedForReview).toBe(true);
+  });
+
+  it("verifies contradiction quotes and detects deterministic cross-message conflicts", () => {
+    const multiMessageInput =
+      "[Initial Request]\nSimple website in two months on a tight budget.\n\n[Follow-up #1]\nActually we need a multi-vendor marketplace with Stripe Connect ready next week.";
+    const extraction: RawLlmExtraction = {
+      projectTitle: "Marketplace Conflict",
+      summary: "Conflicting timeline and budget constraints.",
+      findings: [
+        {
+          id: "f1",
+          category: "Feature",
+          status: "CONFIRMED",
+          quotes: ["marketplace"],
+          explanation: "Marketplace requested.",
+          origin: "extracted",
+        },
+      ],
+      checklist: [
+        {
+          id: "c1",
+          title: "Marketplace scope",
+          findingIds: ["f1"],
+          origin: "extracted",
+          completed: false,
+        },
+      ],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [
+        {
+          id: "c_bad",
+          title: "Hallucinated conflict",
+          severity: "high",
+          category: "Fake",
+          explanation: "Not in input.",
+          quotes: ["nonexistent quote"],
+          recommendation: "Drop it.",
+          origin: "extracted",
+        },
+      ],
+    };
+
+    const result = verifyAndReconcileExtraction(extraction, multiMessageInput);
+    expect(result.warnings.some((w) => w.includes("Hallucinated conflict"))).toBe(true);
+    expect(result.contradictions.some((c) => c.title === "Hallucinated conflict")).toBe(false);
+    expect(result.contradictions.length).toBeGreaterThanOrEqual(2);
+    for (const flag of result.contradictions) {
+      expect(flag.quotes.length).toBeGreaterThan(0);
+      for (const q of flag.quotes) {
+        expect(multiMessageInput.includes(q)).toBe(true);
+      }
+    }
   });
 });

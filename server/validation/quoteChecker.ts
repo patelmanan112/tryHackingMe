@@ -1,12 +1,14 @@
 import {
   BLOCKER_WEIGHT,
   type ChecklistItem,
+  type ContradictionFlag,
   type Finding,
   type ManualVerificationItem,
   type RankedQuestion,
   type RawLlmExtraction,
   type UpcomingQuestion,
 } from "../../shared/schema.js";
+import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
 
 export interface ReconciliationResult {
   findings: Finding[];
@@ -14,6 +16,7 @@ export interface ReconciliationResult {
   questions: RankedQuestion[];
   upcomingQuestions: UpcomingQuestion[];
   manualVerifications: ManualVerificationItem[];
+  contradictions: ContradictionFlag[];
   warnings: string[];
 }
 
@@ -150,12 +153,46 @@ export function verifyAndReconcileExtraction(
     })),
   ];
 
+  // Verify every quote on model-extracted contradictions and merge deterministic cross-constraint checks
+  const verifiedContradictions: ContradictionFlag[] = [];
+  for (const flag of extraction.contradictions ?? []) {
+    const validQuotes = flag.quotes.filter(
+      (q, i, arr) => q.length > 0 && inputText.includes(q) && arr.indexOf(q) === i
+    );
+    if (validQuotes.length === 0) {
+      warnings.push(
+        `Risk flag "${flag.title}" was dropped because none of its supporting quotes appeared verbatim in the client request.`
+      );
+      continue;
+    }
+    verifiedContradictions.push({
+      ...flag,
+      quotes: validQuotes,
+      origin: "extracted",
+    });
+  }
+
+  for (const autoFlag of detectDeterministicContradictions(inputText)) {
+    const duplicate = verifiedContradictions.some(
+      (existing) =>
+        existing.category.toLowerCase() === autoFlag.category.toLowerCase() ||
+        autoFlag.quotes.every((q) => existing.quotes.includes(q))
+    );
+    if (!duplicate) {
+      verifiedContradictions.push({
+        ...autoFlag,
+        id: `contra_${verifiedContradictions.length + 1}`,
+      });
+    }
+  }
+
   return {
     findings,
     checklist,
     questions,
     upcomingQuestions,
     manualVerifications,
+    contradictions: verifiedContradictions,
     warnings,
   };
 }
