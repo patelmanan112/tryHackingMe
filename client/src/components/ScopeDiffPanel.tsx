@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import {
   encodeClarificationSnapshot,
+  removeClarificationSnapshotForProject,
   saveClarificationSnapshotForProject,
   type ClientClarificationReply,
   type ClientFeedbackEntry,
@@ -24,6 +25,7 @@ interface ScopeDiffPanelProps {
   brief: EditableBriefState;
   scopeDiffs: ScopeDiffEntry[];
   clientFeedbacks?: ClientFeedbackEntry[];
+  canPersistSnapshot?: boolean;
   onImportReply: (
     rawOrReply: string | ClientClarificationReply
   ) => { ok: boolean; error?: string };
@@ -35,6 +37,7 @@ export function ScopeDiffPanel({
   brief,
   scopeDiffs,
   clientFeedbacks = [],
+  canPersistSnapshot = false,
   onImportReply,
 }: ScopeDiffPanelProps) {
   const [linkCopied, setLinkCopied] = useState(false);
@@ -44,8 +47,12 @@ export function ScopeDiffPanel({
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    saveClarificationSnapshotForProject(projectId, brief, originalMessage);
-  }, [projectId, brief, originalMessage]);
+    if (canPersistSnapshot) {
+      saveClarificationSnapshotForProject(projectId, brief, originalMessage);
+    } else {
+      removeClarificationSnapshotForProject(projectId);
+    }
+  }, [projectId, brief, originalMessage, canPersistSnapshot]);
 
   // Completely separate client-only route (/client-answer/<id>) + compact portable share link (?s=...)
   const shortClientFormPath = useMemo(
@@ -152,8 +159,14 @@ export function ScopeDiffPanel({
           </div>
         </div>
 
-        <span className="rounded-[6px] border border-[#166534]/20 bg-[#F0FDF4] px-2 py-0.5 font-mono text-[11px] font-medium text-[#166534]">
-          Auto-sync on
+        <span
+          className={`rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-medium ${
+            canPersistSnapshot
+              ? "border-[#166534]/20 bg-[#F0FDF4] text-[#166534]"
+              : "border-[#1F1B16]/15 bg-[#EFE9DF] text-[#5E554A]"
+          }`}
+        >
+          {canPersistSnapshot ? "Auto-sync on" : "Share token only (guest)"}
         </span>
       </div>
 
@@ -165,11 +178,13 @@ export function ScopeDiffPanel({
               1 · Send Client Question Form
             </p>
             <p className="mt-1 text-[12px] leading-snug text-[#5E554A]">
-              Opens a clean Q&amp;A page for your client. Submitting syncs answers back automatically.
+              {canPersistSnapshot
+                ? "Opens a clean Q&A page for your client. Submitting syncs answers back automatically."
+                : "Opens a tokenized Q&A link (no guest data saved to this browser). Ask your client to copy the return token/link back."}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a
-                href={shortClientFormPath}
+                href={canPersistSnapshot ? shortClientFormPath : portableShareUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
@@ -199,7 +214,9 @@ export function ScopeDiffPanel({
               2 · Enter Replies or Run Demo
             </p>
             <p className="mt-1 text-[12px] leading-snug text-[#5E554A]">
-              Type/paste answers received over email or run sample client answers to preview diff.
+              {canPersistSnapshot
+                ? "Type/paste answers received over email or run sample client answers to preview diff."
+                : "As a guest, paste the client's return link or reply token here without reloading this tab."}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <button

@@ -137,6 +137,8 @@ export interface StorageLikeMinimal {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  readonly length?: number;
+  key?: (index: number) => string | null;
 }
 
 export function loadClarificationSnapshotForProject(
@@ -177,6 +179,60 @@ export function loadClarificationSnapshotForProject(
     };
   } catch {
     return null;
+  }
+}
+
+export function removeClarificationSnapshotForProject(
+  projectId: string,
+  storage?: StorageLikeMinimal | null
+): void {
+  if (!projectId) return;
+  const store =
+    storage !== undefined
+      ? storage
+      : typeof window !== "undefined"
+        ? window.localStorage
+        : null;
+  if (!store) return;
+  try {
+    store.removeItem(`${CLARIFY_SNAPSHOT_PREFIX}${projectId}`);
+    store.removeItem(`${PENDING_REPLY_PREFIX}${projectId}`);
+    store.removeItem(`${PENDING_FEEDBACK_PREFIX}${projectId}`);
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+export function clearAllClarificationSnapshots(
+  storage?: StorageLikeMinimal | null
+): void {
+  const store =
+    storage !== undefined
+      ? storage
+      : typeof window !== "undefined"
+        ? window.localStorage
+        : null;
+  if (!store) return;
+  try {
+    if (typeof store.length === "number" && typeof store.key === "function") {
+      const toDelete: string[] = [];
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (
+          key &&
+          (key.startsWith(CLARIFY_SNAPSHOT_PREFIX) ||
+            key.startsWith(PENDING_REPLY_PREFIX) ||
+            key.startsWith(PENDING_FEEDBACK_PREFIX))
+        ) {
+          toDelete.push(key);
+        }
+      }
+      for (const k of toDelete) {
+        store.removeItem(k);
+      }
+    }
+  } catch {
+    // Ignore cleanup errors
   }
 }
 
@@ -508,7 +564,7 @@ export function computeClarityPct(findings: Finding[]): number {
   return Math.round((confirmed / findings.length) * 100);
 }
 
-export function formatClientReplyAsMessageText(
+export function formatClientReplyForDisplay(
   reply: ClientClarificationReply
 ): string {
   const lines: string[] = [];
@@ -527,6 +583,123 @@ export function formatClientReplyAsMessageText(
   return lines.join("\n");
 }
 
+/**
+ * Formats ONLY the client's own words (never echoing BriefReady's generated "Q: ..."
+ * prompt text) so re-analysis and quote verification never mistake our own question
+ * suggestions for client requirements.
+ */
+export function formatClientReplyAsMessageText(
+  reply: ClientClarificationReply
+): string {
+  const lines: string[] = [];
+  if (reply.clientName?.trim()) {
+    lines.push(`Client responder: ${reply.clientName.trim()}`);
+  }
+  for (const item of reply.answers) {
+    const ans = item.answer.trim();
+    if (!ans) continue;
+    lines.push(`A: ${ans}`);
+  }
+  if (reply.extraNotes?.trim()) {
+    lines.push(`Additional notes: ${reply.extraNotes.trim()}`);
+  }
+  return lines.join("\n");
+}
+
+export type ClarificationAnswerKind = "confirmed" | "refusal" | "uncertain";
+
+const UNCERTAIN_ANSWER_REGEX =
+  /\b(?:not\s+sure|unsure|uncertain|not\s+decided(?:\s+yet)?|undecided|tbd|to\s+be\s+(?:confirmed|decided)|don'?t\s+know|no\s+idea|idk|maybe|perhaps|possibly|later|defer(?:red)?|phase\s*(?:2|two)|pending|need\s+to\s+check|will\s+(?:confirm|check|let\s+you\s+know)|haven'?t\s+decided|depends|whatever\s+works|up\s+to\s+you|not\s+yet)\b/i;
+
+const CLEAR_REFUSAL_REGEX =
+  /^(?:no|nope|none|nah|never|not\s+needed|not\s+required|not\s+wanted|don'?t\s+need|do\s+not\s+need|won'?t\s+need|skip(?:\s+it|\s+this)?|exclude(?:\s+it|\s+this)?|leave\s+(?:it|this)\s+out|out\s+of\s+scope|not\s+in\s+v1|not\s+for\s+v1)(?:[.!,\s]|$)|\b(?:not\s+needed|not\s+required|no\s+thanks|out\s+of\s+scope|exclude\s+from\s+v1|skip\s+for\s+v1)\b/i;
+
+const CONCRETE_DECISION_MARKER_REGEX =
+  /\d|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|q[1-4]|usd|eur|gbp|inr|stripe|paypal|razorpay|shopify|wordpress|react|next\.?js|webflow|cloudflare|vercel|aws|google|microsoft|sso|oauth|hipaa|gdpr|csv|pdf|cms|email|slack|crm|gallery|booking|blog)\b/i;
+
+const FILLER_OR_VAGUE_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "is",
+  "are",
+  "be",
+  "it",
+  "this",
+  "that",
+  "we",
+  "i",
+  "our",
+  "for",
+  "to",
+  "on",
+  "in",
+  "of",
+  "and",
+  "or",
+  "ok",
+  "okay",
+  "yes",
+  "yeah",
+  "yep",
+  "sure",
+  "fine",
+  "good",
+  "great",
+  "thanks",
+  "thank",
+  "you",
+  "hmm",
+  "uh",
+  "um",
+  "same",
+  "confirmed",
+  "agree",
+  "agreed",
+  "sounds",
+  "asap",
+  "soon",
+  "fast",
+  "modern",
+  "clean",
+  "simple",
+  "affordable",
+  "cheap",
+  "na",
+  "pls",
+  "please",
+]);
+
+export function classifyClarificationAnswer(
+  answer: string
+): ClarificationAnswerKind {
+  const clean = answer.trim();
+  if (!clean) return "uncertain";
+
+  if (UNCERTAIN_ANSWER_REGEX.test(clean)) {
+    return "uncertain";
+  }
+  if (CLEAR_REFUSAL_REGEX.test(clean)) {
+    return "refusal";
+  }
+  if (/\?\s*$/.test(clean)) {
+    return "uncertain";
+  }
+  if (CONCRETE_DECISION_MARKER_REGEX.test(clean)) {
+    return "confirmed";
+  }
+
+  const words = (clean.toLowerCase().match(/[a-z]{2,}/g) ?? []).filter(
+    (w) => !FILLER_OR_VAGUE_WORDS.has(w)
+  );
+  if (words.length >= 2) {
+    return "confirmed";
+  }
+
+  // Unsure how to classify -> keep UNCLEAR
+  return "uncertain";
+}
+
 export function applyClarificationReplyToBrief(params: {
   prevBrief: EditableBriefState;
   reply: ClientClarificationReply;
@@ -542,18 +715,26 @@ export function applyClarificationReplyToBrief(params: {
 
   const answeredItems = reply.answers.filter((a) => a.answer.trim().length > 0);
   const answeredByFindingId = new Map<string, ClientClarificationAnswer>();
-  const answeredQuestionIds = new Set<string>();
+  const resolvedQuestionIds = new Set<string>();
+  const uncertainQuestionIds = new Set<string>();
 
   for (const item of answeredItems) {
-    answeredQuestionIds.add(item.questionId);
+    const kind = classifyClarificationAnswer(item.answer);
+    if (kind === "uncertain") {
+      uncertainQuestionIds.add(item.questionId);
+    } else {
+      resolvedQuestionIds.add(item.questionId);
+    }
     if (item.findingId) {
       answeredByFindingId.set(item.findingId, item);
     }
   }
 
-  // Fallback matching by question text if findingId wasn't preserved
+  // Fallback matching by questionId if findingId wasn't preserved on the reply item
   for (const q of prevBrief.questions) {
-    if (answeredQuestionIds.has(q.id) && q.findingId && !answeredByFindingId.has(q.findingId)) {
+    const touched =
+      resolvedQuestionIds.has(q.id) || uncertainQuestionIds.has(q.id);
+    if (touched && q.findingId && !answeredByFindingId.has(q.findingId)) {
       const match = answeredItems.find((a) => a.questionId === q.id);
       if (match) answeredByFindingId.set(q.findingId, match);
     }
@@ -562,12 +743,68 @@ export function applyClarificationReplyToBrief(params: {
   const resolvedFindings: ScopeDiffEntry["resolvedFindings"] = [];
   const addedChecklistTitles: string[] = [];
   const nextChecklist = [...prevBrief.checklist];
+  const nextExclusions = [...prevBrief.exclusions];
 
   const nextFindings: Finding[] = prevBrief.findings.map((f) => {
     const answerItem = answeredByFindingId.get(f.id);
     if (!answerItem) return f;
 
     const cleanAnswer = answerItem.answer.trim();
+    const kind = classifyClarificationAnswer(cleanAnswer);
+
+    if (kind === "refusal") {
+      const exclusionLabel = `${f.category}: ${cleanAnswer}`;
+      if (
+        !nextExclusions.some(
+          (ex) => ex.label.toLowerCase() === exclusionLabel.toLowerCase()
+        )
+      ) {
+        nextExclusions.push({
+          id: `ex_reply_${nextExclusions.length + 1}`,
+          label: exclusionLabel,
+          rationale: `Client declined or excluded via clarification reply ("${cleanAnswer}").`,
+          origin: "user",
+        });
+      }
+      if (f.status !== "UNCLEAR") {
+        resolvedFindings.push({
+          findingId: f.id,
+          category: f.category,
+          previousStatus: f.status,
+          newStatus: "UNCLEAR",
+          answer: `${cleanAnswer} (excluded)`,
+        });
+      }
+      return {
+        ...f,
+        status: "UNCLEAR",
+        quotes: f.quotes.length > 0 ? f.quotes : [cleanAnswer],
+        explanation: `${f.explanation} Client declined/excluded: "${cleanAnswer}".`,
+        question: undefined,
+        flaggedForReview: false,
+        reviewReason: "Client declined this item via clarification reply; added to exclusions.",
+        origin: "user",
+      };
+    }
+
+    if (kind === "uncertain") {
+      const qKeep =
+        f.question ??
+        prevBrief.questions.find((q) => q.findingId === f.id)?.question ??
+        answerItem.question;
+      return {
+        ...f,
+        status: "UNCLEAR",
+        quotes: f.quotes.length > 0 ? f.quotes : [cleanAnswer],
+        explanation: `${f.explanation} Client replied (still undecided): "${cleanAnswer}".`,
+        question: qKeep,
+        flaggedForReview: true,
+        reviewReason: "Client answer is uncertain or deferred; keep question open.",
+        origin: f.origin,
+      };
+    }
+
+    // Concrete confirmation
     if (f.status !== "CONFIRMED") {
       resolvedFindings.push({
         findingId: f.id,
@@ -605,15 +842,45 @@ export function applyClarificationReplyToBrief(params: {
     };
   });
 
-  // For answered questions not mapped to an existing finding, add a user-confirmed finding + checklist item
+  // For answered questions not mapped to an existing finding, classify before committing
   let unmappedCounter = 0;
   for (const ans of answeredItems) {
     if (ans.findingId && prevBrief.findings.some((f) => f.id === ans.findingId)) {
       continue;
     }
-    unmappedCounter += 1;
     const cleanAnswer = ans.answer.trim();
+    const kind = classifyClarificationAnswer(cleanAnswer);
+
+    if (kind === "refusal") {
+      const label = `${ans.question.slice(0, 56)}: ${cleanAnswer}`;
+      if (!nextExclusions.some((ex) => ex.label.toLowerCase() === label.toLowerCase())) {
+        nextExclusions.push({
+          id: `ex_reply_${nextExclusions.length + 1}`,
+          label,
+          rationale: "Declined by client via clarification link.",
+          origin: "user",
+        });
+      }
+      continue;
+    }
+
+    unmappedCounter += 1;
     const newId = `uc_reply_${nextFindings.length + unmappedCounter}`;
+
+    if (kind === "uncertain") {
+      nextFindings.push({
+        id: newId,
+        category: "Client Clarification",
+        status: "UNCLEAR",
+        quotes: [cleanAnswer],
+        explanation: `Client replied "${cleanAnswer}" in response to "${ans.question}" (remains unresolved).`,
+        question: ans.question,
+        flaggedForReview: true,
+        origin: "extracted",
+      });
+      continue;
+    }
+
     nextFindings.push({
       id: newId,
       category: "Client Clarification",
@@ -641,8 +908,10 @@ export function applyClarificationReplyToBrief(params: {
     addedChecklistTitles.push(checkTitle);
   }
 
+  // Only remove questions whose answer was a concrete confirmation or clear refusal;
+  // uncertain/ambiguous answers leave the question open.
   const remainingQuestions = prevBrief.questions
-    .filter((q) => !answeredQuestionIds.has(q.id))
+    .filter((q) => !resolvedQuestionIds.has(q.id))
     .map((q, idx) => ({ ...q, rank: idx + 1 }));
 
   const clearedQuestionCount =
@@ -675,6 +944,7 @@ export function applyClarificationReplyToBrief(params: {
     findings: nextFindings,
     checklist: nextChecklist,
     questions: remainingQuestions,
+    exclusions: nextExclusions,
     answeredQuestions: [
       ...(prevBrief.answeredQuestions ?? []),
       ...newAnsweredRecords,

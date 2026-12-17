@@ -15,6 +15,62 @@ function formatTime(iso: string): string {
   }
 }
 
+export function HistoryClearAllControl({
+  projectCount,
+  initialConfirming = false,
+  onConfirmClear,
+}: {
+  projectCount: number;
+  initialConfirming?: boolean;
+  onConfirmClear: () => void;
+}) {
+  const [confirmingClearAll, setConfirmingClearAll] = useState(initialConfirming);
+
+  if (projectCount === 0) return null;
+
+  if (!confirmingClearAll) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirmingClearAll(true)}
+        className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3.5 text-[13px] font-medium text-[#B91C1C]"
+      >
+        <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+        <span>Clear all</span>
+      </button>
+    );
+  }
+
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="clear-history-confirm-title"
+      className="flex flex-wrap items-center gap-2 rounded-[10px] border border-[#B91C1C]/25 bg-[#FEF2F2] px-3 py-1.5 text-[12px]"
+    >
+      <span id="clear-history-confirm-title" className="font-medium text-[#B91C1C]">
+        Clear all {projectCount} project{projectCount === 1 ? "" : "s"}?
+      </span>
+      <button
+        type="button"
+        onClick={() => setConfirmingClearAll(false)}
+        className="btn-secondary h-7 rounded-[6px] px-2.5 text-[12px] font-medium"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onConfirmClear();
+          setConfirmingClearAll(false);
+        }}
+        className="inline-flex h-7 items-center rounded-[6px] bg-[#B91C1C] px-3 text-[12px] font-medium text-white hover:bg-[#991B1B]"
+      >
+        Confirm clear all
+      </button>
+    </div>
+  );
+}
+
 export function HistoryPage() {
   const { history, currentUser, activeProjectId, deleteProject, clearHistory } =
     useBriefSession();
@@ -52,7 +108,7 @@ export function HistoryPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/"
             className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
@@ -60,16 +116,10 @@ export function HistoryPage() {
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>New request</span>
           </Link>
-          {history.length > 0 && (
-            <button
-              type="button"
-              onClick={clearHistory}
-              className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3.5 text-[13px] font-medium text-[#B91C1C]"
-            >
-              <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span>Clear all</span>
-            </button>
-          )}
+          <HistoryClearAllControl
+            projectCount={history.length}
+            onConfirmClear={clearHistory}
+          />
         </div>
       </div>
 

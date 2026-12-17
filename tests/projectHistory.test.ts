@@ -154,4 +154,117 @@ describe("Project History & Follow-Up Thread", () => {
       true
     );
   });
+
+  it("Bug 3: preserves answeredQuestions, user-edited summary/questions, completed checkboxes, and client-confirmed answers across follow-ups even when finding IDs shift", () => {
+    const initial = createProjectHistoryEntry({
+      id: "proj_follow",
+      submittedText: "Build a website ASAP.",
+      rawMessageText: "Build a website ASAP.",
+      validated: makeAnalyzedBrief(),
+      nowIso: "2026-12-12T10:00:00.000Z",
+    });
+
+    // User edits summary, edits a question, checks off an extracted checklist item,
+    // and applies a client-confirmed clarification (origin: "user", status: "CONFIRMED")
+    initial.brief.summary = "Custom edited summary by user.";
+    initial.brief.summaryEditedByUser = true;
+    initial.brief.questions[0] = {
+      ...initial.brief.questions[0]!,
+      question: "Custom edited blocker question?",
+      origin: "user",
+    };
+    initial.brief.checklist[0] = {
+      ...initial.brief.checklist[0]!,
+      completed: true,
+    };
+    initial.brief.findings.push({
+      id: "f_client_budget",
+      category: "Budget",
+      status: "CONFIRMED",
+      quotes: ["$4,500 USD fixed"],
+      explanation: "Client clarified budget: $4,500 USD fixed.",
+      origin: "user",
+    });
+    initial.brief.answeredQuestions = [
+      {
+        id: "ans_1",
+        question: "What is your budget?",
+        answer: "$4,500 USD fixed",
+        answeredAt: "2026-12-12T10:03:00.000Z",
+        findingId: "f_client_budget",
+      },
+    ];
+
+    // Re-analysis returns DIFFERENT IDs ("f9", "f10", "c99", "q99") and drops user edits in raw response
+    const reanalyzed = makeAnalyzedBrief({
+      summary: "Auto-generated summary that should not overwrite user edit.",
+      findings: [
+        {
+          id: "f9",
+          category: "Deliverable",
+          status: "CONFIRMED",
+          quotes: ["website"],
+          explanation: "Website confirmed.",
+          origin: "extracted",
+        },
+        {
+          id: "f10",
+          category: "Budget",
+          status: "MISSING",
+          quotes: [],
+          explanation: "No budget mentioned.",
+          question: "What target budget range have you allocated?",
+          origin: "extracted",
+        },
+      ],
+      checklist: [
+        {
+          id: "c99",
+          title: "Build website",
+          findingIds: ["f9"],
+          origin: "extracted",
+          completed: false,
+        },
+      ],
+      questions: [
+        {
+          id: "q99",
+          rank: 1,
+          question: "Default extracted question?",
+          blockerLevel: "high",
+          rationale: "Schedule",
+          findingId: "f10",
+          origin: "extracted",
+        },
+      ],
+    });
+
+    const updated = appendFollowUpToEntry({
+      entry: initial,
+      newMessageText: "Thanks",
+      newMessageSourceType: "text",
+      combinedSubmittedText:
+        "[Initial Request]\nBuild a website ASAP.\n\n[Follow-up #1]\nThanks",
+      validated: reanalyzed,
+    });
+
+    expect(updated.brief.answeredQuestions).toHaveLength(1);
+    expect(updated.brief.answeredQuestions?.[0]?.answer).toBe("$4,500 USD fixed");
+    expect(updated.brief.summary).toBe("Custom edited summary by user.");
+    expect(updated.brief.summaryEditedByUser).toBe(true);
+    expect(
+      updated.brief.questions.some(
+        (q) => q.question === "Custom edited blocker question?" && q.origin === "user"
+      )
+    ).toBe(true);
+    // Completed state on "Build website" must persist even though checklist ID changed c1 -> c99
+    expect(
+      updated.brief.checklist.find((c) => c.title === "Build website")?.completed
+    ).toBe(true);
+    // Client-confirmed Budget answer must stay CONFIRMED even though f_client_budget != f10
+    const budgetFinding = updated.brief.findings.find(
+      (f) => f.category === "Budget" && f.quotes.includes("$4,500 USD fixed")
+    );
+    expect(budgetFinding?.status).toBe("CONFIRMED");
+  });
 });

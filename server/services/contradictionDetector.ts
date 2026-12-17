@@ -1,10 +1,29 @@
 import type { ContradictionFlag } from "../../shared/schema.js";
+import { isMatchNegatedInClause } from "../validation/negation.js";
 
 function findFirstExactMatch(input: string, regex: RegExp): string | null {
   const match = input.match(regex);
   const quote = match?.[0];
   if (quote && input.includes(quote)) {
     return quote;
+  }
+  return null;
+}
+
+function findFirstNonNegatedMatch(input: string, regex: RegExp): string | null {
+  const flags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
+  const globalRegex = new RegExp(regex.source, flags);
+  for (const m of input.matchAll(globalRegex)) {
+    const quote = m[0];
+    const idx = m.index ?? -1;
+    if (
+      quote &&
+      idx >= 0 &&
+      input.includes(quote) &&
+      !isMatchNegatedInClause(input, idx, quote.length)
+    ) {
+      return quote;
+    }
   }
   return null;
 }
@@ -37,7 +56,7 @@ export function detectDeterministicContradictions(
     inputText,
     /\b(ASAP|next\s+week|this\s+week|this\s+weekend|within\s+(?:a\s+)?(?:few\s+days|week|10\s+days|2\s+weeks|two\s+weeks)|in\s+(?:2|two)\s+weeks|urgent(?:ly)?|by\s+Friday|by\s+Monday)\b/i
   );
-  const heavyScopeQuote = findFirstExactMatch(
+  const heavyScopeQuote = findFirstNonNegatedMatch(
     inputText,
     /\b(multi-vendor\s+marketplace|marketplace|HIPAA(?:\s+compliance)?|SOC\s?2|GDPR|two-way\s+(?:ERP|CRM|calendar)?\s*sync|ERP\s+integration|CRM\s+integration|real-time\s+(?:tracking|inventory|sync)|iOS\s+and\s+Android|mobile\s+apps?|custom\s+AI|multi-tenant|role-based\s+(?:access|permissions)|Stripe\s+Connect|escrow)\b/i
   );
@@ -60,7 +79,7 @@ export function detectDeterministicContradictions(
     inputText,
     /\b(cheap|affordable|tight\s+budget|low\s+budget|minimal\s+(?:budget|cost)|shoestring|under\s+\$?\s?(?:500|800|1,?000|1,?500|2,?000))\b/i
   );
-  const costlyFeatureQuote = findFirstExactMatch(
+  const costlyFeatureQuote = findFirstNonNegatedMatch(
     inputText,
     /\b(multi-vendor|marketplace|iOS\s+and\s+Android|native\s+mobile|two-way\s+sync|ERP|CRM|HIPAA|SOC\s?2|custom\s+AI|Stripe\s+(?:checkout|Connect|billing)|booking\s+system|admin\s+dashboard|authentication)\b/i
   );
@@ -83,7 +102,7 @@ export function detectDeterministicContradictions(
     inputText,
     /\b(simple\s+(?:website|site|brochure|page)|static\s+(?:website|site)|no\s+backend|just\s+a\s+landing\s+page|basic\s+website)\b/i
   );
-  const dynamicFeatureQuote = findFirstExactMatch(
+  const dynamicFeatureQuote = findFirstNonNegatedMatch(
     inputText,
     /\b(user\s+accounts?|login|member\s+portal|admin\s+dashboard|Stripe\s+checkout|online\s+payments?|booking\s+(?:form|system)|database|real-time|inventory\s+(?:management|sync)|patient\s+reminders)\b/i
   );
@@ -156,7 +175,7 @@ export function detectDeterministicContradictions(
     inputText,
     /\b(no\s+payments?|free\s+(?:for\s+users|tool|site)|without\s+payments?|in-person\s+only)\b/i
   );
-  const onlinePayQuote = findFirstExactMatch(
+  const onlinePayQuote = findFirstNonNegatedMatch(
     inputText,
     /\b(Stripe|PayPal|online\s+checkout|subscriptions?|credit\s+card\s+payments?|paid\s+tiers?)\b/i
   );

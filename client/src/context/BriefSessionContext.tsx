@@ -5,7 +5,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
+import {
+  getProviderPublicInfo,
+  type ProviderPublicInfo,
+} from "../../../shared/providerInfo.js";
 import {
   AnalyzedBriefSchema,
   MAX_REQUEST_CHARS_DEFAULT,
@@ -27,7 +30,10 @@ import {
   PENDING_FEEDBACK_PREFIX,
   PENDING_REPLY_PREFIX,
   applyClarificationReplyToBrief,
+  clearAllClarificationSnapshots,
+  formatClientReplyForDisplay,
   parseClarificationReplyFlexible,
+  removeClarificationSnapshotForProject,
   type ClientClarificationReply,
   type ClientFeedbackEntry,
 } from "../utils/clarificationLink.js";
@@ -55,7 +61,9 @@ function getInitialProvider(): ProviderPublicInfo {
   if (typeof window !== "undefined" && window.__BRIEFREADY_PROVIDER__) {
     return window.__BRIEFREADY_PROVIDER__;
   }
-  return __INITIAL_PROVIDER__;
+  return typeof __INITIAL_PROVIDER__ !== "undefined"
+    ? __INITIAL_PROVIDER__
+    : getProviderPublicInfo("mock");
 }
 
 export type BackendStatus = "checking" | "ready" | "waking" | "offline";
@@ -185,6 +193,8 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     }
     if (currentUser) {
       saveUserProjects(currentUser.id, history);
+    } else {
+      clearAllClarificationSnapshots();
     }
   }, [history, currentUser]);
 
@@ -213,6 +223,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
           reply,
           nowIso: now,
         });
+        const displayReplyText = formatClientReplyForDisplay(reply);
 
         const msgIndex = target.messages.length;
         const nextMessages = replyMessageText
@@ -223,6 +234,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
                 label: "Client Clarification",
                 sourceType: "text" as const,
                 text: replyMessageText,
+                displayText: displayReplyText,
                 timestamp: now,
                 ...countStatuses(nextBrief),
               },
@@ -357,9 +369,16 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
     const healthUrl = API_BASE ? `${API_BASE}/` : "/";
     fetch(healthUrl, { method: "GET", signal: controller.signal })
-      .then((res) => {
+      .then(async (res) => {
         if (res.status < 500) {
           setBackendStatus("ready");
+          const ctype = res.headers.get("content-type") ?? "";
+          if (ctype.includes("application/json")) {
+            const payload = (await res.json()) as { provider?: unknown };
+            if (typeof payload.provider === "string") {
+              setProvider(getProviderPublicInfo(payload.provider));
+            }
+          }
         } else {
           setBackendStatus("waking");
         }
@@ -608,6 +627,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       reply: parsed,
       nowIso: now,
     });
+    const displayReplyText = formatClientReplyForDisplay(parsed);
 
     const msgIndex = target.messages.length;
     const nextMessages = replyMessageText
@@ -618,6 +638,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
             label: "Client Clarification",
             sourceType: "text" as const,
             text: replyMessageText,
+            displayText: displayReplyText,
             timestamp: now,
             ...countStatuses(nextBrief),
           },
@@ -648,12 +669,14 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
   const deleteProject = (projectId: string) => {
     setHistory((prev) => prev.filter((item) => item.id !== projectId));
+    removeClarificationSnapshotForProject(projectId);
     if (activeProjectId === projectId) {
       setActiveProjectId(null);
     }
   };
 
   const clearHistory = () => {
+    clearAllClarificationSnapshots();
     setHistory([]);
     setActiveProjectId(null);
   };
@@ -695,6 +718,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
 
   const logoutUser = () => {
     logoutUserAccount();
+    clearAllClarificationSnapshots();
     setCurrentUser(null);
     setHistory([]);
     setActiveProjectId(null);

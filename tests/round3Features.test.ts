@@ -247,4 +247,204 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     });
     expect(fromToken.kind).toBe("loaded");
   });
+
+  it("Bug 1: sends only client words (not Q: prompt lines) into replyMessageText and re-analysis thread so landing-page questions never self-confirm", async () => {
+    const { analyzeClientRequest } = await import("../server/services/analyzeService.js");
+    const { MockLlmAdapter } = await import("../server/adapters/mockAdapter.js");
+    const {
+      briefStateFromAnalysis,
+      composeProjectThreadText,
+      createProjectHistoryEntry,
+    } = await import("../client/src/utils/projectHistory.js");
+
+    const adapter = new MockLlmAdapter();
+    const initial = await analyzeClientRequest("We need a landing page", adapter);
+    const entry = createProjectHistoryEntry({
+      id: "proj_lp",
+      submittedText: "We need a landing page",
+      rawMessageText: "We need a landing page",
+      validated: initial,
+    });
+    const prevBrief = briefStateFromAnalysis(initial);
+
+    const { replyMessageText } = applyClarificationReplyToBrief({
+      prevBrief,
+      reply: {
+        v: 1,
+        projectTitle: prevBrief.projectTitle,
+        respondedAt: "2026-12-17T11:00:00.000Z",
+        answers: prevBrief.questions.map((q) => ({
+          questionId: q.id,
+          findingId: q.findingId,
+          question: q.question,
+          answer: "Not decided yet",
+        })),
+      },
+    });
+
+    // Client-only analysis text must NOT include our own "Q: ..." question strings
+    expect(replyMessageText).not.toMatch(/(^|\n)Q:\s/);
+    expect(replyMessageText.toLowerCase()).not.toContain("waitlist signup");
+    expect(replyMessageText.toLowerCase()).not.toContain("analytics");
+
+    const combined = composeProjectThreadText([
+      ...entry.messages.map((m) => ({ label: m.label, text: m.text })),
+      { label: "Client Clarification", text: replyMessageText },
+      { label: "Follow-up #2", text: "Thanks" },
+    ]);
+
+    const reanalyzed = await analyzeClientRequest(combined, adapter);
+    const confirmedQuotes = reanalyzed.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(confirmedQuotes.some((q) => q.includes("signup"))).toBe(false);
+    expect(confirmedQuotes.some((q) => q.includes("analytics"))).toBe(false);
+  });
+
+  it("Bug 2: keeps uncertain/non-committal answers UNCLEAR with questions open and puts clear refusals in exclusions", () => {
+    const baseBrief: EditableBriefState = {
+      ...sampleEditableBrief(),
+      findings: [
+        ...sampleEditableBrief().findings,
+        {
+          id: "f3",
+          category: "Blog / CMS",
+          status: "UNCLEAR",
+          quotes: ["blog"],
+          explanation: "Unclear if blog is needed.",
+          question: "Should we include a blog in v1?",
+          origin: "extracted",
+        },
+        {
+          id: "f4",
+          category: "Integration",
+          status: "UNCLEAR",
+          quotes: ["Stripe"],
+          explanation: "Unclear if Stripe is needed.",
+          question: "Is Stripe checkout needed for v1?",
+          origin: "extracted",
+        },
+        {
+          id: "f5",
+          category: "Budget",
+          status: "MISSING",
+          quotes: [],
+          explanation: "Budget pending.",
+          question: "What is your target budget?",
+          origin: "extracted",
+        },
+        {
+          id: "f6",
+          category: "Content Ownership",
+          status: "MISSING",
+          quotes: [],
+          explanation: "Content owner pending.",
+          question: "Who supplies photos and copy?",
+          origin: "extracted",
+        },
+        {
+          id: "f7",
+          category: "Feature",
+          status: "UNCLEAR",
+          quotes: ["later"],
+          explanation: "Deferred feature.",
+          question: "Should gallery filters ship in v1?",
+          origin: "extracted",
+        },
+      ],
+      questions: [
+        {
+          id: "q1",
+          rank: 1,
+          question: "What target date replaces ASAP?",
+          blockerLevel: "critical",
+          rationale: "Schedule",
+          findingId: "f2",
+          origin: "extracted",
+        },
+        {
+          id: "q2",
+          rank: 2,
+          question: "Should we include a blog in v1?",
+          blockerLevel: "high",
+          rationale: "Scope",
+          findingId: "f3",
+          origin: "extracted",
+        },
+        {
+          id: "q3",
+          rank: 3,
+          question: "Is Stripe checkout needed for v1?",
+          blockerLevel: "high",
+          rationale: "Payments",
+          findingId: "f4",
+          origin: "extracted",
+        },
+        {
+          id: "q4",
+          rank: 4,
+          question: "What is your target budget?",
+          blockerLevel: "medium",
+          rationale: "Budget",
+          findingId: "f5",
+          origin: "extracted",
+        },
+        {
+          id: "q5",
+          rank: 5,
+          question: "Who supplies photos and copy?",
+          blockerLevel: "medium",
+          rationale: "Assets",
+          findingId: "f6",
+          origin: "extracted",
+        },
+        {
+          id: "q6",
+          rank: 6,
+          question: "Should gallery filters ship in v1?",
+          blockerLevel: "low",
+          rationale: "Phasing",
+          findingId: "f7",
+          origin: "extracted",
+        },
+      ],
+    };
+
+    const { nextBrief, diff } = applyClarificationReplyToBrief({
+      prevBrief: baseBrief,
+      reply: {
+        v: 1,
+        projectTitle: baseBrief.projectTitle,
+        respondedAt: "2026-12-17T11:00:00.000Z",
+        answers: [
+          { questionId: "q1", findingId: "f2", question: "Date?", answer: "not decided" },
+          { questionId: "q2", findingId: "f3", question: "Blog?", answer: "No" },
+          { questionId: "q3", findingId: "f4", question: "Stripe?", answer: "not needed" },
+          { questionId: "q4", findingId: "f5", question: "Budget?", answer: "not sure" },
+          { questionId: "q5", findingId: "f6", question: "Copy?", answer: "ok" },
+          { questionId: "q6", findingId: "f7", question: "Filters?", answer: "later" },
+        ],
+      },
+    });
+
+    // None of "No", "not needed", "not sure", "not decided", "later", or ambiguous "ok" may become CONFIRMED
+    const newlyConfirmed = nextBrief.findings.filter(
+      (f) => f.id !== "f1" && f.status === "CONFIRMED"
+    );
+    expect(newlyConfirmed).toHaveLength(0);
+    // Only pre-existing c1 checklist item may remain
+    expect(nextBrief.checklist).toHaveLength(1);
+    expect(diff.addedChecklistTitles).toHaveLength(0);
+
+    // Clear refusals ("No", "not needed") go into exclusions
+    expect(nextBrief.exclusions.length).toBeGreaterThanOrEqual(2);
+
+    // Uncertain/ambiguous answers ("not decided", "not sure", "ok", "later") keep finding UNCLEAR & question open
+    for (const id of ["f2", "f5", "f6", "f7"]) {
+      expect(nextBrief.findings.find((f) => f.id === id)?.status).toBe("UNCLEAR");
+    }
+    expect(nextBrief.questions.map((q) => q.id)).toEqual(
+      expect.arrayContaining(["q1", "q4", "q5", "q6"])
+    );
+  });
 });

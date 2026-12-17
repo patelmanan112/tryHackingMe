@@ -776,4 +776,64 @@ describe("POST /api/analyze", () => {
       ambiguousRes.questions.some((q) => q.question.toLowerCase().includes("login"))
     ).toBe(true);
   });
+
+  it("Bug 6: local-first escalates to configured external provider (openai/anthropic) instead of hardcoding Gemini", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let openAiCalls = 0;
+
+    const fakeOpenAiAdapter: LlmAdapter = {
+      info: getProviderPublicInfo("openai"),
+      async extractFindings() {
+        openAiCalls += 1;
+        return JSON.stringify({
+          projectTitle: "Serial Telemetry Parser",
+          summary: "Telemetry packet parser via OpenAI.",
+          findings: [
+            {
+              id: "f1",
+              category: "Core Deliverable",
+              status: "CONFIRMED",
+              quotes: ["telemetry"],
+              explanation: "Telemetry parser requested.",
+              origin: "extracted",
+            },
+          ],
+          checklist: [
+            {
+              id: "c1",
+              title: "Build telemetry parser",
+              findingIds: ["f1"],
+              origin: "extracted",
+              completed: false,
+            },
+          ],
+          questions: [
+            {
+              id: "q1",
+              rank: 1,
+              question: "Which packet frame format is expected?",
+              blockerLevel: "high",
+              rationale: "Determines parser schema.",
+              findingId: "f1",
+              origin: "extracted",
+            },
+          ],
+        });
+      },
+    };
+
+    const app = createApp({ adapter: fakeOpenAiAdapter });
+    const res = await request(app).post("/api/analyze").send({
+      text: "Need help shipping telemetry packet parsing over serial UART.",
+      strategy: "local-first",
+    });
+
+    expect(res.status).toBe(200);
+    expect(openAiCalls).toBe(1);
+    expect(res.body.provider.id).toBe("openai");
+    expect(res.body.warnings[0]).toContain("OpenAI API");
+    expect(res.body.warnings[0]).not.toContain("Gemini");
+
+    warnSpy.mockRestore();
+  });
 });

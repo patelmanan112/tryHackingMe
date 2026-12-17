@@ -1,4 +1,4 @@
-import { ArrowRight, FileSearch } from "lucide-react";
+import { ArrowRight, Check, Copy, FileSearch } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type {
@@ -14,6 +14,10 @@ import { ProjectThreadPanel } from "../components/ProjectThreadPanel.js";
 import { ScopeClarityMeter } from "../components/ScopeClarityMeter.js";
 import { ScopeDiffPanel } from "../components/ScopeDiffPanel.js";
 import { useBriefSession } from "../context/BriefSessionContext.js";
+import {
+  encodeClarificationReplyBlock,
+  parseClarificationReplyInput,
+} from "../utils/clarificationLink.js";
 
 export function ProjectBriefPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -21,6 +25,7 @@ export function ProjectBriefPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     history,
+    currentUser,
     provider,
     isLoading,
     errorMessage,
@@ -29,6 +34,7 @@ export function ProjectBriefPage() {
     importClarificationReply,
     addFollowUpMessage,
   } = useBriefSession();
+  const [copiedReplyToken, setCopiedReplyToken] = useState(false);
 
   const entry = useMemo(
     () => history.find((item) => item.id === projectId) ?? null,
@@ -47,6 +53,14 @@ export function ProjectBriefPage() {
   }, [entry, setActiveProjectId]);
 
   const replyParam = searchParams.get("r") ?? searchParams.get("reply");
+  const decodedReturnReply = useMemo(() => {
+    if (!replyParam) return null;
+    return (
+      parseClarificationReplyInput(`?r=${encodeURIComponent(replyParam)}`) ??
+      parseClarificationReplyInput(replyParam)
+    );
+  }, [replyParam]);
+
   useEffect(() => {
     if (!entry || !replyParam || typeof window === "undefined") return;
     importClarificationReply(entry.id, window.location.href);
@@ -56,6 +70,21 @@ export function ProjectBriefPage() {
     setSearchParams(next, { replace: true });
   }, [entry, replyParam, importClarificationReply, searchParams, setSearchParams]);
 
+  const copyReplyForOpenTab = async () => {
+    const tokenText = decodedReturnReply
+      ? encodeClarificationReplyBlock(decodedReturnReply)
+      : typeof window !== "undefined"
+        ? window.location.href
+        : (replyParam ?? "");
+    try {
+      await navigator.clipboard.writeText(tokenText);
+      setCopiedReplyToken(true);
+      window.setTimeout(() => setCopiedReplyToken(false), 2500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
   if (!entry) {
     return (
       <div className="mx-auto max-w-lg py-12">
@@ -64,9 +93,51 @@ export function ProjectBriefPage() {
             Project not found in this session
           </h1>
           <p className="mt-2 text-[14px] leading-relaxed text-[#5E554A]">
-            BriefReady keeps all project briefs strictly in memory. Reloading the
-            browser clears previous projects.
+            Guest projects stay in this browser tab&apos;s memory, so reloading or
+            opening a link in a new tab clears them. Sign in or use the Demo
+            account to save projects across reloads in this browser.
           </p>
+
+          {replyParam && (
+            <div
+              role="note"
+              className="mt-5 rounded-[12px] border border-[#1D4ED8]/25 bg-[#EFF6FF]/70 p-4 text-left text-[13px] text-[#1F1B16]"
+            >
+              <p className="font-medium text-[#1D4ED8]">
+                Have the original guest project open in another tab?
+              </p>
+              <p className="mt-1 leading-relaxed text-[#5E554A]">
+                Copy this reply token and paste it into{" "}
+                <strong>Enter Answers</strong> inside your already-open project
+                without reloading that page.
+              </p>
+              {decodedReturnReply && decodedReturnReply.answers.length > 0 && (
+                <ul className="mt-2.5 space-y-1 rounded-[8px] border border-[#1F1B16]/10 bg-white px-3 py-2 font-mono text-[11px] text-[#5E554A]">
+                  {decodedReturnReply.answers
+                    .filter((a) => a.answer.trim().length > 0)
+                    .slice(0, 3)
+                    .map((a, idx) => (
+                      <li key={`${a.questionId}_${idx}`} className="truncate">
+                        • {a.answer}
+                      </li>
+                    ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={() => void copyReplyForOpenTab()}
+                className="btn-primary mt-3 inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3.5 text-[12px] font-medium"
+              >
+                {copiedReplyToken ? <Check size={14} /> : <Copy size={14} />}
+                <span>
+                  {copiedReplyToken
+                    ? "Copied reply token!"
+                    : "Copy reply token for open tab"}
+                </span>
+              </button>
+            </div>
+          )}
+
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link
               to="/"
@@ -153,6 +224,7 @@ export function ProjectBriefPage() {
             brief={brief}
             scopeDiffs={entry.scopeDiffs ?? []}
             clientFeedbacks={entry.clientFeedbacks ?? []}
+            canPersistSnapshot={Boolean(currentUser)}
             onImportReply={(rawOrReply) =>
               importClarificationReply(entry.id, rawOrReply)
             }

@@ -3,11 +3,11 @@ export type NegationKind = "none" | "definite" | "ambiguous";
 const NEGATION_TRIGGER_REGEX =
   /\b(?:no(?!\s+(?:later\s+than|rush|problem|problems|worries)\b)|not|without|never|neither|nor|don't\s+need|do\s+not\s+need|doesn't\s+need|does\s+not\s+need|don't\s+want|do\s+not\s+want|doesn't\s+want|does\s+not\s+want|don't\s+require|do\s+not\s+require|won't\s+need|will\s+not\s+need|skip(?:ping|ped)?|exclud(?:e|ing|ed)|leav(?:e|ing)\s+out|left\s+out)\b(?!\s+only\b)/i;
 
-const SENTENCE_SPLIT_REGEX = /[.;!?\n]/;
+const SENTENCE_SPLIT_REGEX = /[.;!?\n\u2013\u2014]/;
 
 // Pivots that end an earlier negative scope and open an affirmative clause
 const AFFIRMATIVE_PIVOT_REGEX =
-  /\b(?:but(?:\s+also)?|however|instead|just)\b|(?:,|;)\s*only\b|\b(?:and|yet)\s+(?:we\s+|i\s+|they\s+|you\s+)?(?:also\s+)?(?:need|want|require|must\s+have|would\s+like|add|build|include)\b|(?:,|;)\s*(?:we\s+|i\s+|they\s+)?(?:need|want|require|must\s+have|would\s+like|add|build)\b/gi;
+  /\b(?:but(?:\s+also)?|however|instead|just)\b|(?:,|;)\s*only\b|\b(?:and|yet)\s+(?:we\s+|i\s+|they\s+|you\s+|users?\s+)?(?:only\s+|also\s+)?(?:need|want|require|must\s+have|would\s+like|add|build|include)\b|(?:,|;)\s*(?:we\s+|i\s+|they\s+)?(?:only\s+)?(?:need|want|require|must\s+have|would\s+like|add|build)\b|\bwith\s+no\s+[a-z0-9-]+(?:\s+[a-z0-9-]+)?\s+and\b/gi;
 
 // Completed post-item negative predicate followed by a clause conjunction ("Stripe is not needed and ...")
 const FINISHED_POST_NEG_AND_REGEX =

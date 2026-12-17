@@ -317,6 +317,13 @@ export function ClarifyPage() {
             <p className="mt-2 text-[14px] leading-relaxed text-[#5E554A]">
               {statusCopy.popupBody}
             </p>
+            {!syncedConnected && (
+              <p className="mt-2 rounded-[8px] border border-[#1F1B16]/10 bg-[#F7F4EE] px-3 py-2 text-[12px] leading-relaxed text-[#5E554A]">
+                If your project lead uses BriefReady as a guest, pasting the reply
+                token into <strong>Enter Answers</strong> on their open tab avoids
+                reloading and losing session state.
+              </p>
+            )}
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               {!syncedConnected && returnUrl && (
@@ -327,6 +334,16 @@ export function ClarifyPage() {
                 >
                   <Link2 size={14} aria-hidden="true" />
                   <span>{copied ? "Copied!" : "Copy return link"}</span>
+                </button>
+              )}
+              {!syncedConnected && generatedReply && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(generatedReply)}
+                  className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  <span>{copied ? "Copied!" : "Copy reply token"}</span>
                 </button>
               )}
               <button
@@ -397,6 +414,16 @@ export function ClarifyPage() {
               >
                 <Link2 size={13} aria-hidden="true" />
                 <span>{copied ? "Copied!" : "Copy return link"}</span>
+              </button>
+            )}
+            {generatedReply && (
+              <button
+                type="button"
+                onClick={() => void handleCopy(generatedReply)}
+                className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-4 text-[12px] font-medium"
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                <span>{copied ? "Copied!" : "Copy reply token"}</span>
               </button>
             )}
             <button

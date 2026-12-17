@@ -65,49 +65,64 @@ const STATUS_RULES = [
   },
 ];
 
-const FORMAT_SPECS = [
-  {
-    kind: "Text messages",
-    spec: "Emails, Slack/WhatsApp notes, or call transcripts up to 10,000 characters (UTF-8 plain text).",
-  },
-  {
-    kind: "Voice & audio",
-    spec: "Live browser mic recording (WebM/Opus) or uploaded MP3, WAV, WebM, M4A, and OGG files up to 10 MB.",
-  },
-  {
-    kind: "Whisper & Gemini",
-    spec: "Local audio is normalized via ffmpeg to 16 kHz mono PCM for Xenova/whisper-tiny.en, or transcribed directly by Gemini.",
-  },
-  {
-    kind: "Brief export",
-    spec: "Validated JSON brief, interactive checklist and question tracker, clipboard copy, and downloadable .md Markdown.",
-  },
-];
+function getCloudProviderCopy(providerId: string) {
+  if (providerId === "openai") {
+    return {
+      shortName: "OpenAI",
+      fullName: "OpenAI API",
+      vendor: "OpenAI",
+      audioSpec:
+        "Local audio is normalized via ffmpeg to 16 kHz mono PCM for Xenova/whisper-tiny.en, or transcribed via OpenAI.",
+      privacySentence:
+        "Cloud engines (OpenAI API) send request text or audio to OpenAI",
+    };
+  }
+  if (providerId === "anthropic") {
+    return {
+      shortName: "Claude",
+      fullName: "Anthropic Claude API",
+      vendor: "Anthropic",
+      audioSpec:
+        "Local audio is normalized via ffmpeg to 16 kHz mono PCM for Xenova/whisper-tiny.en; Anthropic Claude API handles text extraction.",
+      privacySentence:
+        "Cloud engines (Anthropic Claude API) send request text to Anthropic",
+    };
+  }
+  return {
+    shortName: "Gemini",
+    fullName: "Google Gemini API",
+    vendor: "Google",
+    audioSpec:
+      "Local audio is normalized via ffmpeg to 16 kHz mono PCM for Xenova/whisper-tiny.en, or transcribed directly by Gemini.",
+    privacySentence:
+      "Gemini engines send request text or audio to Google",
+  };
+}
 
-const STRATEGY_OPTIONS: Array<{
+function buildStrategyOptions(cloud: ReturnType<typeof getCloudProviderCopy>): Array<{
   id: AnalysisStrategy;
   label: string;
   description: string;
-}> = [
-  {
-    id: "local-first",
-    label: "Local → Gemini",
-    description:
-      "Tries Local Server (+ Whisper) first; if local cannot confirm scope or fails, sends request text or audio to Google Gemini API.",
-  },
-  {
-    id: "gemini-first",
-    label: "Gemini → Local",
-    description:
-      "Sends request text or audio to Google Gemini API first; falls back to Local Server (+ Whisper) if Gemini returns 503 or an error.",
-  },
-  {
-    id: "local-only",
-    label: "Local only",
-    description:
-      "Runs 100% locally on the server with Whisper STT and heuristic rules. Live mic captions are disabled so no audio goes to browser speech vendors.",
-  },
-];
+}> {
+  return [
+    {
+      id: "local-first",
+      label: `Local → ${cloud.shortName}`,
+      description: `Tries Local Server (+ Whisper) first; if local cannot confirm scope or fails, sends request text or audio to ${cloud.fullName}.`,
+    },
+    {
+      id: "gemini-first",
+      label: `${cloud.shortName} → Local`,
+      description: `Sends request text or audio to ${cloud.fullName} first; falls back to Local Server (+ Whisper) if ${cloud.shortName} returns 503 or an error.`,
+    },
+    {
+      id: "local-only",
+      label: "Local only",
+      description:
+        "Runs 100% locally on the server with Whisper STT and heuristic rules. Live mic captions are disabled so no audio goes to browser speech vendors.",
+    },
+  ];
+}
 
 const easeOutExpo = [0.22, 1, 0.36, 1] as const;
 
@@ -125,11 +140,32 @@ export function IntakePage() {
     analyzeAudio,
   } = useBriefSession();
 
+  const cloudCopy = getCloudProviderCopy(provider.id);
+  const strategyOptions = buildStrategyOptions(cloudCopy);
+  const formatSpecs = [
+    {
+      kind: "Text messages",
+      spec: "Emails, Slack/WhatsApp notes, or call transcripts up to 10,000 characters (UTF-8 plain text).",
+    },
+    {
+      kind: "Voice & audio",
+      spec: "Live browser mic recording (WebM/Opus) or uploaded MP3, WAV, WebM, M4A, and OGG files up to 10 MB.",
+    },
+    {
+      kind: `Whisper & ${cloudCopy.shortName}`,
+      spec: cloudCopy.audioSpec,
+    },
+    {
+      kind: "Brief export",
+      spec: "Validated JSON brief, interactive checklist and question tracker, clipboard copy, and downloadable .md Markdown.",
+    },
+  ];
+
   const activeStrategyInfo =
-    STRATEGY_OPTIONS.find((opt) => opt.id === strategy) ?? STRATEGY_OPTIONS[0]!;
+    strategyOptions.find((opt) => opt.id === strategy) ?? strategyOptions[0]!;
   const scannerProviderLabel =
     strategy === "local-first"
-      ? "Local Server → Gemini"
+      ? `Local Server → ${cloudCopy.shortName}`
       : strategy === "local-only"
         ? "Local Server (Offline)"
         : provider.name;
@@ -374,7 +410,7 @@ export function IntakePage() {
                 aria-label="Analysis engine strategy"
                 className="flex flex-wrap items-center gap-1"
               >
-                {STRATEGY_OPTIONS.map((opt) => {
+                {strategyOptions.map((opt) => {
                   const selected = strategy === opt.id;
                   return (
                     <button
@@ -547,7 +583,7 @@ export function IntakePage() {
               <p className="mt-1 leading-relaxed text-[#5E554A]">
                 Strip tokens and private details before submitting. Guest briefs
                 stay in memory; signed-in and demo projects are saved in this
-                browser. Gemini engines send text or audio to Google, and live
+                browser. {cloudCopy.privacySentence}, and live
                 mic captions (disabled in Local only mode) use your browser
                 vendor&apos;s speech service.
               </p>
@@ -637,11 +673,11 @@ export function IntakePage() {
           <div className="paper-card overflow-hidden rounded-[12px]">
             <div className="border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/50 px-5 py-3">
               <h3 className="text-[14px] font-medium text-[#1F1B16]">
-                Analysis engines (Local and Gemini)
+                Analysis engines (Local and {cloudCopy.shortName})
               </h3>
             </div>
             <div className="divide-y divide-[#1F1B16]/[0.08]">
-              {STRATEGY_OPTIONS.map((opt) => (
+              {strategyOptions.map((opt) => (
                 <div key={opt.id} className="space-y-1 px-5 py-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[13px] font-medium text-[#1F1B16]">
@@ -668,7 +704,7 @@ export function IntakePage() {
               </h3>
             </div>
             <div className="divide-y divide-[#1F1B16]/[0.08]">
-              {FORMAT_SPECS.map((item) => (
+              {formatSpecs.map((item) => (
                 <div
                   key={item.kind}
                   className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-start sm:gap-4"

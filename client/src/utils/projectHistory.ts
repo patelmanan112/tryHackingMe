@@ -1,13 +1,28 @@
 import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
-import type { AnalyzedBrief, SourceType } from "../../../shared/schema.js";
-import type { ClientFeedbackEntry, ScopeDiffEntry } from "./clarificationLink.js";
+import {
+  BLOCKER_WEIGHT,
+  type AnalyzedBrief,
+  type ChecklistItem,
+  type Finding,
+  type ManualVerificationItem,
+  type RankedQuestion,
+  type SourceType,
+} from "../../../shared/schema.js";
+import {
+  classifyClarificationAnswer,
+  type ClientFeedbackEntry,
+  type ScopeDiffEntry,
+} from "./clarificationLink.js";
 import type { EditableBriefState } from "./formatCopy.js";
 
 export interface ProjectMessage {
   id: string;
   label: string;
   sourceType: SourceType;
+  /** Client's own words only — sent to analyzer and quote verification. */
   text: string;
+  /** Optional enriched text (e.g. Q:/A: context) for UI thread display only. */
+  displayText?: string;
   timestamp: string;
   confirmedCount: number;
   unclearCount: number;
@@ -28,14 +43,27 @@ export interface ProjectHistoryEntry {
   clientFeedbacks?: ClientFeedbackEntry[];
 }
 
+function stripQuestionLinesForAnalysis(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => !/^Q:\s/i.test(line.trim()))
+    .join("\n")
+    .trim();
+}
+
 export function composeProjectThreadText(
   messages: Array<Pick<ProjectMessage, "label" | "text">>
 ): string {
   if (messages.length === 0) return "";
-  if (messages.length === 1) {
-    return messages[0]!.text;
+  const sanitized = messages.map((m) => ({
+    label: m.label,
+    text: stripQuestionLinesForAnalysis(m.text),
+  }));
+  if (sanitized.length === 1) {
+    return sanitized[0]!.text;
   }
-  return messages
+  return sanitized
+    .filter((m) => m.text.length > 0)
     .map((m) => `[${m.label}]\n${m.text}`)
     .join("\n\n");
 }
@@ -100,6 +128,21 @@ export function createProjectHistoryEntry(params: {
   };
 }
 
+function normalizeKey(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function makeUniqueId(base: string, used: Set<string>): string {
+  let candidate = base;
+  let suffix = 1;
+  while (used.has(candidate)) {
+    suffix += 1;
+    candidate = `${base}_${suffix}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
 export function appendFollowUpToEntry(params: {
   entry: ProjectHistoryEntry;
   newMessageText: string;
@@ -109,27 +152,166 @@ export function appendFollowUpToEntry(params: {
   nowIso?: string;
 }): ProjectHistoryEntry {
   const now = params.nowIso ?? new Date().toISOString();
+  const prevBrief = params.entry.brief;
   const nextBrief = briefStateFromAnalysis(params.validated);
-  // Preserve user-authored planning items (milestones, exclusions, custom checklist/manual items) across follow-up updates
-  nextBrief.milestones = params.entry.brief.milestones;
-  nextBrief.exclusions = params.entry.brief.exclusions;
-  const userChecklist = params.entry.brief.checklist.filter(
-    (c) => c.origin === "user"
-  );
-  const userManual = params.entry.brief.manualVerifications.filter(
-    (m) => m.origin === "user"
-  );
-  const userUpcoming = params.entry.brief.upcomingQuestions.filter(
-    (u) => u.origin === "user"
-  );
-  nextBrief.checklist = [...nextBrief.checklist, ...userChecklist];
-  nextBrief.manualVerifications = [...nextBrief.manualVerifications, ...userManual];
-  nextBrief.upcomingQuestions = [...nextBrief.upcomingQuestions, ...userUpcoming];
 
-  if (params.entry.brief.titleEditedByUser) {
-    nextBrief.projectTitle = params.entry.brief.projectTitle;
+  // 1. Preserve user-edited title, summary, milestones, exclusions, and answeredQuestions
+  if (prevBrief.titleEditedByUser) {
+    nextBrief.projectTitle = prevBrief.projectTitle;
     nextBrief.titleEditedByUser = true;
   }
+  if (prevBrief.summaryEditedByUser) {
+    nextBrief.summary = prevBrief.summary;
+    nextBrief.summaryEditedByUser = true;
+  }
+  nextBrief.milestones = prevBrief.milestones;
+  nextBrief.exclusions = prevBrief.exclusions;
+  nextBrief.answeredQuestions = prevBrief.answeredQuestions;
+
+  // 2. Preserve client-confirmed (user-origin) findings across re-analysis without relying on IDs
+  const promotedFindingIds = new Set<string>();
+  const oldToNewFindingId = new Map<string, string>();
+  const usedFindingIds = new Set(nextBrief.findings.map((f) => f.id));
+
+  const clientConfirmedPrev = prevBrief.findings.filter(
+    (f) => f.origin === "user" && f.status === "CONFIRMED"
+  );
+  for (const prevF of clientConfirmedPrev) {
+    const prevCat = normalizeKey(prevF.category);
+    const matchIdx = nextBrief.findings.findIndex(
+      (nf) =>
+        normalizeKey(nf.category) === prevCat &&
+        nf.status !== "CONFIRMED" &&
+        !promotedFindingIds.has(nf.id)
+    );
+
+    if (matchIdx >= 0) {
+      const existing = nextBrief.findings[matchIdx]!;
+      const mergedQuotes = Array.from(
+        new Set([...existing.quotes, ...prevF.quotes])
+      );
+      nextBrief.findings[matchIdx] = {
+        ...existing,
+        status: "CONFIRMED",
+        quotes: mergedQuotes,
+        explanation: prevF.explanation,
+        question: undefined,
+        flaggedForReview: false,
+        reviewReason: prevF.reviewReason,
+        origin: "user",
+      };
+      promotedFindingIds.add(existing.id);
+      oldToNewFindingId.set(prevF.id, existing.id);
+    } else {
+      // Check if an extracted CONFIRMED finding already carries matching quotes/category
+      const alreadyConfirmed = nextBrief.findings.find(
+        (nf) =>
+          nf.status === "CONFIRMED" &&
+          (normalizeKey(nf.category) === prevCat ||
+            prevF.quotes.some((q) => nf.quotes.includes(q)))
+      );
+      if (alreadyConfirmed) {
+        oldToNewFindingId.set(prevF.id, alreadyConfirmed.id);
+      } else {
+        const preservedId = makeUniqueId(prevF.id, usedFindingIds);
+        const cloned: Finding = { ...prevF, id: preservedId };
+        nextBrief.findings.push(cloned);
+        promotedFindingIds.add(preservedId);
+        oldToNewFindingId.set(prevF.id, preservedId);
+      }
+    }
+  }
+
+  // 3. Preserve completed state (by normalized title, not ID) & custom user checklist/manual items
+  const completedChecklistTitles = new Set(
+    prevBrief.checklist
+      .filter((c) => c.completed)
+      .map((c) => normalizeKey(c.title))
+  );
+  nextBrief.checklist = nextBrief.checklist.map((item) => ({
+    ...item,
+    completed: item.completed || completedChecklistTitles.has(normalizeKey(item.title)),
+  }));
+  const seenChecklistTitles = new Set(
+    nextBrief.checklist.map((c) => normalizeKey(c.title))
+  );
+  const usedChecklistIds = new Set(nextBrief.checklist.map((c) => c.id));
+  for (const userItem of prevBrief.checklist.filter((c) => c.origin === "user")) {
+    const key = normalizeKey(userItem.title);
+    if (seenChecklistTitles.has(key)) continue;
+    seenChecklistTitles.add(key);
+    const remappedIds = userItem.findingIds.map(
+      (fid) => oldToNewFindingId.get(fid) ?? fid
+    );
+    const preservedChecklist: ChecklistItem = {
+      ...userItem,
+      id: makeUniqueId(userItem.id, usedChecklistIds),
+      findingIds: remappedIds,
+    };
+    nextBrief.checklist.push(preservedChecklist);
+  }
+
+  const completedManualTitles = new Set(
+    prevBrief.manualVerifications
+      .filter((m) => m.completed)
+      .map((m) => normalizeKey(m.title))
+  );
+  nextBrief.manualVerifications = nextBrief.manualVerifications.map((item) => ({
+    ...item,
+    completed: item.completed || completedManualTitles.has(normalizeKey(item.title)),
+  }));
+  const seenManualTitles = new Set(
+    nextBrief.manualVerifications.map((m) => normalizeKey(m.title))
+  );
+  for (const userManual of prevBrief.manualVerifications.filter((m) => m.origin === "user")) {
+    const key = normalizeKey(userManual.title);
+    if (seenManualTitles.has(key)) continue;
+    seenManualTitles.add(key);
+    const remappedManual: ManualVerificationItem = {
+      ...userManual,
+      relatedFindingId: userManual.relatedFindingId
+        ? (oldToNewFindingId.get(userManual.relatedFindingId) ?? userManual.relatedFindingId)
+        : undefined,
+    };
+    nextBrief.manualVerifications.push(remappedManual);
+  }
+
+  const userUpcoming = prevBrief.upcomingQuestions.filter((u) => u.origin === "user");
+  nextBrief.upcomingQuestions = [...nextBrief.upcomingQuestions, ...userUpcoming];
+
+  // 4. Preserve user-edited/user-added open questions & drop questions already resolved by client confirmation/refusal
+  const resolvedQuestionKeys = new Set(
+    (prevBrief.answeredQuestions ?? [])
+      .filter((ans) => classifyClarificationAnswer(ans.answer) !== "uncertain")
+      .map((ans) => normalizeKey(ans.question))
+  );
+
+  const filteredExtractedQuestions = nextBrief.questions.filter((q) => {
+    if (q.findingId && promotedFindingIds.has(q.findingId)) return false;
+    if (resolvedQuestionKeys.has(normalizeKey(q.question))) return false;
+    return true;
+  });
+
+  const mergedQuestions: RankedQuestion[] = [...filteredExtractedQuestions];
+  const seenQuestionKeys = new Set(
+    mergedQuestions.map((q) => normalizeKey(q.question))
+  );
+  const usedQuestionIds = new Set(mergedQuestions.map((q) => q.id));
+
+  for (const uq of prevBrief.questions.filter((q) => q.origin === "user")) {
+    const key = normalizeKey(uq.question);
+    if (seenQuestionKeys.has(key) || resolvedQuestionKeys.has(key)) continue;
+    seenQuestionKeys.add(key);
+    mergedQuestions.push({
+      ...uq,
+      id: makeUniqueId(uq.id, usedQuestionIds),
+      findingId: uq.findingId ? (oldToNewFindingId.get(uq.findingId) ?? uq.findingId) : undefined,
+    });
+  }
+
+  nextBrief.questions = mergedQuestions
+    .sort((a, b) => BLOCKER_WEIGHT[b.blockerLevel] - BLOCKER_WEIGHT[a.blockerLevel])
+    .map((q, idx) => ({ ...q, rank: idx + 1 }));
 
   const counts = countStatuses(nextBrief);
   const followUpIndex = params.entry.messages.length;
@@ -142,6 +324,8 @@ export function appendFollowUpToEntry(params: {
     provider: params.validated.provider,
     brief: nextBrief,
     scopeDiffs: params.entry.scopeDiffs,
+    appliedReplyIds: params.entry.appliedReplyIds,
+    clientFeedbacks: params.entry.clientFeedbacks,
     messages: [
       ...params.entry.messages,
       {

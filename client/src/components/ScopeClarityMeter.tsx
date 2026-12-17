@@ -22,16 +22,14 @@ export function ScopeClarityMeter({
   const missingPct = Math.max(0, 100 - confirmedPct - unclearPct);
 
   const needsClarification = missing > 0 || unclear > 0;
-  const isGemini = provider.id === "gemini";
+  const isExternal = provider.isExternal;
   const isLocal = provider.id === "mock";
 
-  const sourceLabel = isGemini
-    ? "This response is Gemini-based"
-    : isLocal
-      ? "Response by local server (not Gemini)"
-      : `Response is ${provider.name}-based`;
+  const sourceLabel = isLocal
+    ? "Response by local server (not external AI)"
+    : `This response is ${provider.name}-based`;
 
-  const sourceBadgeClass = isGemini
+  const sourceBadgeClass = isExternal
     ? "border-[#1D4ED8]/25 bg-[#EFF6FF] text-[#1D4ED8]"
     : "border-[#1F1B16]/15 bg-[#EFE9DF] text-[#1F1B16]";
 

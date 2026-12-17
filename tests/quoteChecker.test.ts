@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RawLlmExtraction } from "../shared/schema.js";
+import { detectDeterministicContradictions } from "../server/services/contradictionDetector.js";
 import {
   areAllOccurrencesNegated,
   extractNegatedExclusions,
@@ -478,5 +479,26 @@ describe("Quote Checker & Reconciliation", () => {
       )
     ).toBe(true);
     expect(downgradedResult.checklist.some((c) => c.id === "c2")).toBe(false);
+  });
+
+  it("Bug 7: contradictionDetector ignores negated terms like 'no CRM', 'no login', and 'no mobile apps' while keeping 'no backend' and 'no payments'", () => {
+    const noCrm = detectDeterministicContradictions("Affordable website with no CRM.");
+    expect(noCrm.some((c) => c.quotes.includes("CRM"))).toBe(false);
+
+    const noLogin = detectDeterministicContradictions("Static website with no login.");
+    expect(noLogin.some((c) => c.quotes.includes("login"))).toBe(false);
+
+    const noMobile = detectDeterministicContradictions("Simple landing page ASAP, no mobile apps.");
+    expect(noMobile.some((c) => c.quotes.some((q) => /mobile/i.test(q)))).toBe(false);
+
+    const noBackendConflict = detectDeterministicContradictions(
+      "Website with no backend and an admin dashboard."
+    );
+    expect(noBackendConflict.some((c) => c.quotes.includes("no backend"))).toBe(true);
+
+    const noPaymentsConflict = detectDeterministicContradictions(
+      "Website with no payments, add Stripe checkout."
+    );
+    expect(noPaymentsConflict.some((c) => c.quotes.includes("no payments"))).toBe(true);
   });
 });

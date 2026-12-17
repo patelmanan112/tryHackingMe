@@ -82,9 +82,9 @@ export function createApp(config: AppConfig = {}) {
     adapter.info.id === "mock"
       ? adapter
       : (fallbackAdapter ?? new MockLlmAdapter());
-  const geminiAdapter =
+  const externalBackupAdapter =
     config.geminiAdapter ??
-    (adapter.info.id === "gemini" ? adapter : new GeminiLlmAdapter());
+    (adapter.info.isExternal ? adapter : new GeminiLlmAdapter());
 
   function resolveExecutionPlan(strategy?: AnalysisStrategy) {
     if (strategy === "local-only") {
@@ -99,15 +99,15 @@ export function createApp(config: AppConfig = {}) {
       return {
         primary: localAdapter,
         fallback: undefined,
-        gemini: geminiAdapter,
+        gemini: externalBackupAdapter,
         strategy: "local-first" as const,
       };
     }
     if (strategy === "gemini-first") {
       return {
-        primary: adapter.info.isExternal ? adapter : geminiAdapter,
+        primary: adapter.info.isExternal ? adapter : externalBackupAdapter,
         fallback: localAdapter,
-        gemini: geminiAdapter,
+        gemini: externalBackupAdapter,
         strategy: "gemini-first" as const,
       };
     }

@@ -143,7 +143,7 @@ export function ProjectThreadPanel({
                 </div>
               </div>
               <p className="mt-1 line-clamp-2 font-mono text-[12px] text-[#5E554A]">
-                {msg.text}
+                {msg.displayText ?? msg.text}
               </p>
             </li>
           ))}
