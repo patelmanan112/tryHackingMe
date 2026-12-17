@@ -1,5 +1,5 @@
-import { ArrowRight, Check, Copy, FileCheck2, Link2, Send } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowRight, Check, CheckCircle2, Copy, FileCheck2, Link2, Send } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   CLARIFY_CHANNEL_NAME,
@@ -75,9 +75,22 @@ export function ClarifyPage() {
   const [returnUrl, setReturnUrl] = useState<string | null>(null);
   const [syncedConnected, setSyncedConnected] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showSubmitNotification, setShowSubmitNotification] = useState(false);
+  const confirmationRef = useRef<HTMLElement | null>(null);
 
   const handleGenerateReply = (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
+    const hasAnyAnswer =
+      snapshot.questions.some((q) => (answersById[q.id] ?? "").trim().length > 0) ||
+      extraNotes.trim().length > 0;
+    if (!hasAnyAnswer) {
+      setSubmitError("Please answer at least one question or add a note before submitting.");
+      return;
+    }
+
     const replyId = `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const reply: ClientClarificationReply = {
       v: 1,
@@ -97,6 +110,10 @@ export function ClarifyPage() {
     const block = encodeClarificationReplyBlock(reply);
     const replyToken = encodeClarificationReplyToken(reply);
     setGeneratedReply(block);
+    setShowSubmitNotification(true);
+    window.setTimeout(() => {
+      confirmationRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
 
     // Auto-connect answers directly back to the BriefReady workspace tab
     if (projectId && typeof window !== "undefined") {
@@ -139,6 +156,35 @@ export function ClarifyPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      {showSubmitNotification && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="sticky top-20 z-30 flex items-start justify-between gap-3 rounded-[12px] border border-[#166534]/30 bg-[#F0FDF4] px-4 py-3 text-[13px] text-[#166534] shadow-sm"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[#166534]" aria-hidden="true" />
+            <div>
+              <p className="font-medium text-[#1F1B16]">
+                Your answers have been submitted!
+              </p>
+              <p className="mt-0.5 text-[12px] text-[#166534]">
+                {syncedConnected
+                  ? "Connected directly to the BriefReady brief. You can close this tab or click below to view the updated scope."
+                  : "Your structured response is ready below to send to your project lead."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSubmitNotification(false)}
+            className="text-[12px] font-medium text-[#166534] underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="paper-panel rounded-[16px] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#1D4ED8]/20 bg-[#EFF6FF] px-3 py-1 font-mono text-[11px] font-medium text-[#1D4ED8]">
@@ -284,17 +330,47 @@ export function ClarifyPage() {
           />
         </div>
 
-        <button
-          type="submit"
-          className="btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-5 text-[14px] font-medium sm:w-auto"
-        >
-          <Send size={15} aria-hidden="true" />
-          <span>{projectId ? "Submit & connect answers" : "Generate structured reply"}</span>
-        </button>
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-[10px] border border-[#B91C1C]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-[#B91C1C]"
+          >
+            {submitError}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-5 text-[14px] font-medium sm:w-auto"
+          >
+            {showSubmitNotification ? (
+              <CheckCircle2 size={15} aria-hidden="true" />
+            ) : (
+              <Send size={15} aria-hidden="true" />
+            )}
+            <span>
+              {showSubmitNotification
+                ? "Submitted ✓"
+                : projectId
+                  ? "Submit & connect answers"
+                  : "Submit answers"}
+            </span>
+          </button>
+
+          {showSubmitNotification && (
+            <span className="text-[13px] font-medium text-[#166534]">
+              Your answers have been submitted.
+            </span>
+          )}
+        </div>
       </form>
 
       {generatedReply && (
-        <section className="paper-panel space-y-3 rounded-[16px] border-[#166534]/25 bg-[#F0FDF4]/60 p-6">
+        <section
+          ref={confirmationRef}
+          className="paper-panel space-y-3 rounded-[16px] border-[#166534]/25 bg-[#F0FDF4]/60 p-6"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[16px] font-medium text-[#1F1B16]">
               {syncedConnected
