@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { AppHeader } from "./components/AppHeader.js";
 import { BriefSessionProvider } from "./context/BriefSessionContext.js";
+import { AuthPage } from "./pages/AuthPage.js";
 import { BenchmarkPage } from "./pages/BenchmarkPage.js";
 import { ClarifyPage } from "./pages/ClarifyPage.js";
 import { HistoryPage } from "./pages/HistoryPage.js";
@@ -30,6 +31,8 @@ function AnimatedRoutes() {
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/clarify" element={<ClarifyPage />} />
         <Route path="/benchmark" element={<BenchmarkPage />} />
+        <Route path="/login" element={<AuthPage />} />
+        <Route path="/register" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </motion.div>

@@ -13,6 +13,16 @@ import {
   type AnalyzedBrief,
 } from "../../../shared/schema.js";
 import {
+  getActiveUserAccount,
+  loadUserProjects,
+  loginDemoAccount,
+  loginUserAccount,
+  logoutUserAccount,
+  registerUserAccount,
+  saveUserProjects,
+  type UserAccount,
+} from "../utils/authStorage.js";
+import {
   applyClarificationReplyToBrief,
   parseClarificationReplyFlexible,
   type ClientClarificationReply,
@@ -26,23 +36,8 @@ import {
   type ProjectHistoryEntry,
 } from "../utils/projectHistory.js";
 
-const BROWSER_HISTORY_KEY = "briefready_browser_projects_v1";
 export const CLARIFY_CHANNEL_NAME = "briefready_clarify";
 export const PENDING_REPLY_PREFIX = "briefready_pending_reply_";
-
-function loadSessionHistory(): ProjectHistoryEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw =
-      window.localStorage.getItem(BROWSER_HISTORY_KEY) ??
-      window.sessionStorage.getItem("briefready_session_history_v1");
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ProjectHistoryEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 declare const __INITIAL_PROVIDER__: ProviderPublicInfo;
 
@@ -69,6 +64,18 @@ interface BriefSessionContextValue {
   strategy: AnalysisStrategy;
   setStrategy: (strategy: AnalysisStrategy) => void;
   backendStatus: BackendStatus;
+  currentUser: UserAccount | null;
+  registerUser: (params: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<{ ok: true; user: UserAccount } | { ok: false; error: string }>;
+  loginUser: (params: {
+    email: string;
+    password: string;
+  }) => Promise<{ ok: true; user: UserAccount } | { ok: false; error: string }>;
+  loginDemoUser: () => UserAccount;
+  logoutUser: () => void;
   history: ProjectHistoryEntry[];
   activeProjectId: string | null;
   isLoading: boolean;
@@ -151,22 +158,34 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<ProviderPublicInfo>(getInitialProvider);
   const [strategy, setStrategy] = useState<AnalysisStrategy>("local-first");
   const [backendStatus, setBackendStatus] = useState<BackendStatus>("checking");
-  const [history, setHistory] = useState<ProjectHistoryEntry[]>(loadSessionHistory);
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() =>
+    getActiveUserAccount()
+  );
+  const [history, setHistory] = useState<ProjectHistoryEntry[]>(() => {
+    const active = getActiveUserAccount();
+    return active ? loadUserProjects(active.id) : [];
+  });
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
-    const initial = loadSessionHistory();
+    const active = getActiveUserAccount();
+    const initial = active ? loadUserProjects(active.id) : [];
     return initial[0]?.id ?? null;
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Persist projects ONLY when user is logged in; clear guest storage when logged out
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(BROWSER_HISTORY_KEY, JSON.stringify(history));
+      window.localStorage.removeItem("briefready_browser_projects_v1");
+      window.sessionStorage.removeItem("briefready_session_history_v1");
     } catch {
-      // Ignore storage quota errors cleanly
+      // Ignore cleanup errors
     }
-  }, [history]);
+    if (currentUser) {
+      saveUserProjects(currentUser.id, history);
+    }
+  }, [history, currentUser]);
 
   // Listen for cross-tab Client Clarification submissions in real time
   useEffect(() => {
@@ -595,6 +614,48 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     setActiveProjectId(null);
   };
 
+  const registerUser = async (params: {
+    name: string;
+    email: string;
+    password: string;
+  }) => {
+    const result = await registerUserAccount(params);
+    if (result.ok) {
+      setCurrentUser(result.user);
+      const userProjects = loadUserProjects(result.user.id);
+      setHistory(userProjects);
+      setActiveProjectId(userProjects[0]?.id ?? null);
+    }
+    return result;
+  };
+
+  const loginUser = async (params: { email: string; password: string }) => {
+    const result = await loginUserAccount(params);
+    if (result.ok) {
+      setCurrentUser(result.user);
+      const userProjects = loadUserProjects(result.user.id);
+      setHistory(userProjects);
+      setActiveProjectId(userProjects[0]?.id ?? null);
+    }
+    return result;
+  };
+
+  const loginDemoUser = () => {
+    const demoUser = loginDemoAccount();
+    setCurrentUser(demoUser);
+    const userProjects = loadUserProjects(demoUser.id);
+    setHistory(userProjects);
+    setActiveProjectId(userProjects[0]?.id ?? null);
+    return demoUser;
+  };
+
+  const logoutUser = () => {
+    logoutUserAccount();
+    setCurrentUser(null);
+    setHistory([]);
+    setActiveProjectId(null);
+  };
+
   return (
     <BriefSessionContext.Provider
       value={{
@@ -602,6 +663,11 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         strategy,
         setStrategy,
         backendStatus,
+        currentUser,
+        registerUser,
+        loginUser,
+        loginDemoUser,
+        logoutUser,
         history,
         activeProjectId,
         isLoading,

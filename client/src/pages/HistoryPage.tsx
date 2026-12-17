@@ -16,7 +16,7 @@ function formatTime(iso: string): string {
 }
 
 export function HistoryPage() {
-  const { history, activeProjectId, deleteProject, clearHistory } =
+  const { history, currentUser, activeProjectId, deleteProject, clearHistory } =
     useBriefSession();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -35,10 +35,20 @@ export function HistoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#1F1B16] sm:text-[32px]">
-            Session project history
+            Project history
           </h1>
           <p className="mt-1 text-[14px] text-[#5E554A]">
-            Stored in memory for this browser session and cleared on reload
+            {currentUser ? (
+              <>
+                Saved under your unique User ID:{" "}
+                <span className="rounded-[5px] border border-[#166534]/20 bg-[#F0FDF4] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#166534]">
+                  {currentUser.id}
+                </span>{" "}
+                ({currentUser.email})
+              </>
+            ) : (
+              "Not logged in — your data is NOT stored and will clear on refresh. Log in or register to save projects under your unique User ID."
+            )}
           </p>
         </div>
 
