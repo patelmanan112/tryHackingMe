@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
 import {
   applyClarificationReplyToBrief,
+  buildClarifyStatusMessages,
+  canSyncReplyInCurrentBrowser,
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationSnapshot,
@@ -170,5 +172,40 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     );
     expect(fallbackNote).not.toBeNull();
     expect(fallbackNote?.answers[0]?.answer).toContain("Quick update:");
+  });
+
+  it("treats clarify sync as connected ONLY when this browser already holds the saved project snapshot", () => {
+    const storeMap = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => storeMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storeMap.set(k, v);
+      },
+      removeItem: (k: string) => {
+        storeMap.delete(k);
+      },
+    };
+
+    // On a client's separate device (no saved snapshot in localStorage), projectId alone is NOT synced
+    expect(canSyncReplyInCurrentBrowser("proj_remote_1", store)).toBe(false);
+    const unsyncedCopy = buildClarifyStatusMessages({
+      syncedConnected: false,
+      projectTitle: "Bakery Website",
+      rating: 5,
+    });
+    expect(unsyncedCopy.popupTitle.toLowerCase()).toContain("not sent yet");
+    expect(unsyncedCopy.thankYouBody.toLowerCase()).toContain("not");
+    expect(unsyncedCopy.thankYouBody.toLowerCase()).not.toContain("delivered");
+    expect(unsyncedCopy.feedbackNotice.toLowerCase()).toContain("not");
+
+    // When the browser DOES hold the workspace snapshot for that projectId, auto-sync IS active
+    storeMap.set("briefready_clarify_snap_proj_local_1", JSON.stringify({ v: 1, projectTitle: "Local", summary: "", confirmedPoints: [], questions: [] }));
+    expect(canSyncReplyInCurrentBrowser("proj_local_1", store)).toBe(true);
+    const syncedCopy = buildClarifyStatusMessages({
+      syncedConnected: true,
+      projectTitle: "Local",
+      rating: 5,
+    });
+    expect(syncedCopy.popupTitle).toBe("Answers connected to BriefReady!");
   });
 });

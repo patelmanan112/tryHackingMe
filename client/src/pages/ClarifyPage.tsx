@@ -15,6 +15,8 @@ import {
   CLARIFY_CHANNEL_NAME,
   PENDING_FEEDBACK_PREFIX,
   PENDING_REPLY_PREFIX,
+  buildClarifyStatusMessages,
+  canSyncReplyInCurrentBrowser,
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationReplyToken,
@@ -74,6 +76,11 @@ export function ClarifyPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("s") ?? searchParams.get("d") ?? "";
   const projectId = routeProjectId ?? searchParams.get("pid") ?? "";
+
+  const hasLocalWorkspace = useMemo(
+    () => canSyncReplyInCurrentBrowser(projectId),
+    [projectId]
+  );
 
   const decoded = useMemo(() => {
     const fromStorage = projectId
@@ -142,8 +149,8 @@ export function ClarifyPage() {
     setShowSuccessPopup(true);
     setIsFeedbackOpen(true);
 
-    // Connect answers directly back to BriefReady workspace
-    if (projectId && typeof window !== "undefined") {
+    // Auto-sync ONLY when this browser already holds the saved workspace snapshot for this projectId
+    if (hasLocalWorkspace && projectId && typeof window !== "undefined") {
       try {
         window.localStorage.setItem(
           `${PENDING_REPLY_PREFIX}${projectId}`,
@@ -158,7 +165,11 @@ export function ClarifyPage() {
       } catch {
         setSyncedConnected(false);
       }
+    } else {
+      setSyncedConnected(false);
+    }
 
+    if (projectId && typeof window !== "undefined") {
       setReturnUrl(
         `${window.location.origin}/project/${encodeURIComponent(projectId)}?r=${encodeURIComponent(replyToken)}`
       );
@@ -192,7 +203,7 @@ export function ClarifyPage() {
       submittedAt: new Date().toISOString(),
     };
 
-    if (projectId && typeof window !== "undefined") {
+    if (syncedConnected && projectId && typeof window !== "undefined") {
       try {
         window.localStorage.setItem(
           `${PENDING_FEEDBACK_PREFIX}${projectId}`,
@@ -217,6 +228,13 @@ export function ClarifyPage() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
+
+  const statusCopy = buildClarifyStatusMessages({
+    syncedConnected,
+    projectTitle: snapshot.projectTitle,
+    rating: feedbackRating,
+    hasClientMessage: Boolean(extraNotes.trim()),
+  });
 
   const handleCopy = async (text: string) => {
     try {
@@ -276,15 +294,23 @@ export function ClarifyPage() {
               id="popup-answers-connected-title"
               className="mt-4 font-serif text-[24px] leading-tight text-[#1F1B16]"
             >
-              Answers connected to BriefReady!
+              {statusCopy.popupTitle}
             </h2>
             <p className="mt-2 text-[14px] leading-relaxed text-[#5E554A]">
-              {syncedConnected
-                ? "Your answers and message have been submitted and sent directly to your project lead."
-                : "Your answers have been captured cleanly. Use the optional cross-device backup link below if sharing across separate computers."}
+              {statusCopy.popupBody}
             </p>
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {!syncedConnected && returnUrl && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(returnUrl)}
+                  className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
+                >
+                  <Link2 size={14} aria-hidden="true" />
+                  <span>{copied ? "Copied!" : "Copy return link"}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={closePopupAndFocusFeedback}
@@ -307,31 +333,26 @@ export function ClarifyPage() {
             <CheckCircle2 size={28} aria-hidden="true" />
           </div>
           <div>
-            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#166534]">
-              Submission Complete
+            <p
+              className={`font-mono text-[11px] font-medium uppercase tracking-wider ${
+                syncedConnected ? "text-[#166534]" : "text-[#B45309]"
+              }`}
+            >
+              {statusCopy.thankYouEyebrow}
             </p>
             <h1 className="mt-2 font-serif text-[32px] leading-tight text-[#1F1B16]">
-              Thank you! Everything has been submitted.
+              {statusCopy.thankYouHeadline}
             </h1>
             <p className="mx-auto mt-2.5 max-w-lg text-[14px] leading-relaxed text-[#5E554A]">
-              Your scope answers{extraNotes.trim() ? ", client message," : ""} and{" "}
-              <strong className="font-medium text-[#1F1B16]">
-                {feedbackRating}/5
-              </strong>{" "}
-              feedback for{" "}
-              <strong className="font-medium text-[#1F1B16]">
-                {snapshot.projectTitle}
-              </strong>{" "}
-              have been delivered to your project lead. You can now safely close
-              this window.
+              {statusCopy.thankYouBody}
             </p>
           </div>
 
           <div className="mx-auto max-w-md rounded-[12px] border border-[#1F1B16]/10 bg-[#F7F4EE] px-4 py-3 text-left text-[13px]">
-            <p className="font-medium text-[#1F1B16]">Submitted summary</p>
+            <p className="font-medium text-[#1F1B16]">Response summary</p>
             <ul className="mt-1.5 space-y-1 text-[12px] text-[#5E554A]">
               <li>
-                • Scope answers sent:{" "}
+                • Scope answers:{" "}
                 {
                   snapshot.questions.filter(
                     (q) => (answersById[q.id] ?? "").trim().length > 0
@@ -340,10 +361,26 @@ export function ClarifyPage() {
               </li>
               {extraNotes.trim() && <li>• Client message attached</li>}
               <li>• Feedback rating: {feedbackRating}/5</li>
+              <li>
+                • Delivery status:{" "}
+                {syncedConnected
+                  ? "Synced to BriefReady in this browser"
+                  : "Not sent yet — copy and share the return link below"}
+              </li>
             </ul>
           </div>
 
           <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {returnUrl && (
+              <button
+                type="button"
+                onClick={() => void handleCopy(returnUrl)}
+                className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-[8px] px-4 text-[12px] font-medium"
+              >
+                <Link2 size={13} aria-hidden="true" />
+                <span>{copied ? "Copied!" : "Copy return link"}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setFeedbackSubmitted(false)}
@@ -356,19 +393,9 @@ export function ClarifyPage() {
           {generatedReply && (
             <details className="mx-auto max-w-md rounded-[10px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3.5 py-2.5 text-left text-[12px]">
               <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
-                Optional cross-device backup (only needed on separate computers)
+                Manual reply token
               </summary>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {returnUrl && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(returnUrl)}
-                    className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
-                  >
-                    <Link2 size={13} />
-                    <span>{copied ? "Copied!" : "Copy return link"}</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => void handleCopy(generatedReply)}
@@ -546,11 +573,30 @@ export function ClarifyPage() {
           </button>
 
           {isSubmitted && (
-            <span className="text-[13px] font-medium text-[#166534]">
-              Answers connected to BriefReady!
+            <span
+              className={`text-[13px] font-medium ${
+                syncedConnected ? "text-[#166534]" : "text-[#B45309]"
+              }`}
+            >
+              {statusCopy.inlineStatus}
             </span>
           )}
         </div>
+        {isSubmitted && !syncedConnected && returnUrl && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#B45309]/25 bg-[#FFFBEB] px-3.5 py-2.5 text-[12px] text-[#92400E]">
+            <span>
+              Answers are saved locally on this device — send this return link back to your project lead:
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopy(returnUrl)}
+              className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-white px-3 text-[12px] font-medium text-[#1F1B16]"
+            >
+              <Link2 size={13} aria-hidden="true" />
+              <span>{copied ? "Copied!" : "Copy return link"}</span>
+            </button>
+          </div>
+        )}
       </form>
 
       {/* Auto-Opened Client Feedback Section after submission */}
@@ -582,10 +628,14 @@ export function ClarifyPage() {
           {feedbackSubmitted ? (
             <div
               role="status"
-              className="flex items-center gap-2.5 rounded-[12px] border border-[#166534]/25 bg-[#F0FDF4] p-4 text-[13px] font-medium text-[#166534]"
+              className={`flex items-center gap-2.5 rounded-[12px] border p-4 text-[13px] font-medium ${
+                syncedConnected
+                  ? "border-[#166534]/25 bg-[#F0FDF4] text-[#166534]"
+                  : "border-[#B45309]/25 bg-[#FFFBEB] text-[#92400E]"
+              }`}
             >
               <CheckCircle2 size={17} aria-hidden="true" />
-              <span>Thank you! Your feedback has been submitted.</span>
+              <span>{statusCopy.feedbackNotice}</span>
             </div>
           ) : (
             <form onSubmit={handleFeedbackSubmit} className="space-y-4">
@@ -644,16 +694,18 @@ export function ClarifyPage() {
           )}
 
           {generatedReply && (
-            <details className="rounded-[10px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3.5 py-2.5 text-[12px]">
-              <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
-                Optional cross-device backup (only needed on separate computers)
-              </summary>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+            <div className="space-y-2 rounded-[10px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3.5 py-3 text-[12px]">
+              <p className="font-medium text-[#1F1B16]">
+                {syncedConnected
+                  ? "Optional cross-device return link"
+                  : "Copy and send this return link to your project lead (required — not sent automatically)"}
+              </p>
+              <div className="flex flex-wrap gap-2">
                 {returnUrl && (
                   <button
                     type="button"
                     onClick={() => void handleCopy(returnUrl)}
-                    className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+                    className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
                   >
                     <Link2 size={13} />
                     <span>{copied ? "Copied!" : "Copy return link"}</span>
@@ -668,7 +720,7 @@ export function ClarifyPage() {
                   <span>{copied ? "Copied!" : "Copy backup token"}</span>
                 </button>
               </div>
-            </details>
+            </div>
           )}
         </section>
       )}

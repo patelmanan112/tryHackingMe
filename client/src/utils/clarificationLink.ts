@@ -133,14 +133,26 @@ export function saveClarificationSnapshotForProject(
   }
 }
 
+export interface StorageLikeMinimal {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
 export function loadClarificationSnapshotForProject(
-  projectId: string
+  projectId: string,
+  storage?: StorageLikeMinimal | null
 ): ClarificationSnapshot | null {
-  if (!projectId || typeof window === "undefined") return null;
+  if (!projectId) return null;
+  const store =
+    storage !== undefined
+      ? storage
+      : typeof window !== "undefined"
+        ? window.localStorage
+        : null;
+  if (!store) return null;
   try {
-    const raw = window.localStorage.getItem(
-      `${CLARIFY_SNAPSHOT_PREFIX}${projectId}`
-    );
+    const raw = store.getItem(`${CLARIFY_SNAPSHOT_PREFIX}${projectId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ClarificationSnapshot>;
     if (
@@ -166,6 +178,48 @@ export function loadClarificationSnapshotForProject(
   } catch {
     return null;
   }
+}
+
+export function canSyncReplyInCurrentBrowser(
+  projectId: string,
+  storage?: StorageLikeMinimal | null
+): boolean {
+  if (!projectId) return false;
+  return loadClarificationSnapshotForProject(projectId, storage) !== null;
+}
+
+export function buildClarifyStatusMessages(params: {
+  syncedConnected: boolean;
+  projectTitle: string;
+  rating: number;
+  hasClientMessage?: boolean;
+}) {
+  const { syncedConnected, projectTitle, rating, hasClientMessage } = params;
+  if (syncedConnected) {
+    return {
+      popupTitle: "Answers connected to BriefReady!",
+      popupBody:
+        "Your answers and message have been synced directly to the open BriefReady workspace in this browser.",
+      inlineStatus: "Answers connected to BriefReady!",
+      feedbackNotice:
+        "Thank you! Your feedback has been synced to the open BriefReady workspace.",
+      thankYouEyebrow: "Submission Complete",
+      thankYouHeadline: "Thank you! Everything has been submitted.",
+      thankYouBody: `Your scope answers${hasClientMessage ? ", client message," : ""} and ${rating}/5 feedback for ${projectTitle} have been synced to BriefReady in this browser. You can safely close this window.`,
+    };
+  }
+
+  return {
+    popupTitle: "Answers ready — not sent yet",
+    popupBody:
+      "Your answers are NOT sent yet because this link is on a separate device or browser session. Copy the return link below and send it back to your project lead.",
+    inlineStatus: "Saved locally — not sent yet. Copy return link to send.",
+    feedbackNotice:
+      "Feedback saved on this page — NOT sent automatically. Send the Copy return link below to your project lead.",
+    thankYouEyebrow: "Ready to Send",
+    thankYouHeadline: "Answers ready — copy the return link to send",
+    thankYouBody: `Your answers${hasClientMessage ? ", message," : ""} and ${rating}/5 feedback for ${projectTitle} are NOT sent automatically. Copy and send the return link below to your project lead.`,
+  };
 }
 
 const LEVEL_CHAR_TO_FULL: Record<string, BlockerLevel> = {
