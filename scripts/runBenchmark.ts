@@ -12,7 +12,7 @@ import { BENCHMARK_CASES } from "../tests/benchmark/cases.js";
 
 function renderMarkdownScorecard(scorecards: ProviderScorecard[]): string {
   const lines: string[] = [
-    "# BriefReady 32-Case Automated Benchmark & Regression Scorecard",
+    `# BriefReady ${BENCHMARK_CASES.length}-Case Automated Benchmark & Regression Scorecard`,
     "",
     `Generated: ${new Date().toISOString()} · Cases evaluated per suite: **${BENCHMARK_CASES.length}** (vague short, contradictory multi-turn, audio call transcripts, adversarial prompt injections).`,
     "",

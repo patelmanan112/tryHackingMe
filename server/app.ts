@@ -37,7 +37,21 @@ export interface AppConfig {
   jsonBodyLimit?: string;
   rateLimitWindowMs?: number;
   rateLimitMax?: number;
+  trustProxy?: number;
   serveStatic?: boolean;
+}
+
+function resolveTrustProxy(raw: number | string | undefined): number {
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) && raw >= 0 ? raw : 0;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^\d+$/.test(trimmed)) {
+      return Number.parseInt(trimmed, 10);
+    }
+  }
+  return 0;
 }
 
 function isAllowedAudioMime(mime: string): boolean {
@@ -52,6 +66,10 @@ function isAllowedAudioMime(mime: string): boolean {
 export function createApp(config: AppConfig = {}) {
   const app = express();
   app.disable("x-powered-by");
+  const trustProxyHops = resolveTrustProxy(
+    config.trustProxy !== undefined ? config.trustProxy : process.env.TRUST_PROXY
+  );
+  app.set("trust proxy", trustProxyHops);
 
   const adapter = config.adapter ?? createLlmAdapter();
   const fallbackAdapter =

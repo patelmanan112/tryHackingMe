@@ -4,6 +4,7 @@ import { MAX_AUDIO_BYTES_DEFAULT } from "../../../shared/schema.js";
 
 interface AudioIntakePanelProps {
   isLoading: boolean;
+  disableLiveCaptions?: boolean;
   onAnalyzeAudio: (
     audioFile: File,
     fallbackTranscript?: string
@@ -49,6 +50,7 @@ function formatDuration(seconds: number): string {
 
 export function AudioIntakePanel({
   isLoading,
+  disableLiveCaptions = false,
   onAnalyzeAudio,
   scanner,
   errorBanner,
@@ -188,7 +190,10 @@ export function AudioIntakePanel({
         webkitSpeechRecognition?: new () => SpeechRecognitionLike;
       };
       const SpeechCtor =
-        speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+        !disableLiveCaptions
+          ? (speechWindow.SpeechRecognition ??
+            speechWindow.webkitSpeechRecognition)
+          : undefined;
       if (SpeechCtor) {
         try {
           const recognition = new SpeechCtor();
@@ -313,7 +318,9 @@ export function AudioIntakePanel({
                 )}
               </div>
               <p className="mb-3 text-[13px] text-[#5E554A]">
-                Capture live microphone audio in your browser
+                {disableLiveCaptions
+                  ? "Capture mic audio offline (live browser captions disabled in Local only mode)"
+                  : "Capture live microphone audio (live preview captions use your browser vendor)"}
               </p>
 
               {!isRecording ? (

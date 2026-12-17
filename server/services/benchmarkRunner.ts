@@ -154,6 +154,33 @@ function evaluateCaseResult(
     }
   }
 
+  // 6. Negation & false-flag regression assertions
+  if (testCase.forbidConfirmedTerms?.length) {
+    const confirmedAndChecklist = [
+      ...confirmed.flatMap((f) => f.quotes),
+      ...brief.checklist.map((c) => c.title),
+    ]
+      .join(" ")
+      .toLowerCase();
+    for (const term of testCase.forbidConfirmedTerms) {
+      if (confirmedAndChecklist.includes(term.toLowerCase())) {
+        notes.push(`Forbidden negated term "${term}" appeared in confirmed scope/checklist.`);
+      }
+    }
+  }
+
+  if (testCase.forbidUnclearTerms?.length) {
+    const unclearQuotesLower = brief.findings
+      .filter((f) => f.status === "UNCLEAR")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    for (const term of testCase.forbidUnclearTerms) {
+      const target = term.toLowerCase();
+      if (unclearQuotesLower.some((q) => q === target || q.includes(target))) {
+        notes.push(`False UNCLEAR flag matched forbidden term "${term}".`);
+      }
+    }
+  }
+
   const passed =
     schemaValid &&
     unsupportedConfirmations === 0 &&

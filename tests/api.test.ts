@@ -531,4 +531,137 @@ describe("POST /api/analyze", () => {
       }
     }
   });
+
+  it("excludes negated features from CONFIRMED and checklist while keeping 'not only X but also Y' and contradiction flags", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+
+    const negatedRes = await request(app).post("/api/analyze").send({
+      text: "We do NOT need a mobile app. No login and no Stripe, just a website.",
+    });
+    expect(negatedRes.status).toBe(200);
+    const negatedParsed = AnalyzedBriefSchema.parse(negatedRes.body);
+    const confirmedQuotes = negatedParsed.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(confirmedQuotes).toEqual(["website"]);
+
+    const checklistText = negatedParsed.checklist.map((c) => c.title.toLowerCase()).join(" ");
+    expect(checklistText).not.toContain("mobile app");
+    expect(checklistText).not.toContain("login");
+    expect(checklistText).not.toContain("stripe");
+
+    const warningText = negatedParsed.warnings.join(" ").toLowerCase();
+    expect(warningText).toContain("excluded");
+    expect(warningText).toContain("mobile app");
+
+    // "not only X but also Y" must NOT be treated as negation
+    const notOnlyRes = await request(app).post("/api/analyze").send({
+      text: "We need not only a website but also Stripe.",
+    });
+    expect(notOnlyRes.status).toBe(200);
+    const notOnlyConfirmed = AnalyzedBriefSchema.parse(notOnlyRes.body)
+      .findings.filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(notOnlyConfirmed).toContain("website");
+    expect(notOnlyConfirmed).toContain("stripe");
+
+    // Contradiction detector still detects "no payments" vs "Stripe"
+    const contraRes = await request(app).post("/api/analyze").send({
+      text: "[Initial Request]\nBuild a website with no payments.\n\n[Follow-up #1]\nWe actually need Stripe checkout.",
+    });
+    expect(contraRes.status).toBe(200);
+    const contraParsed = AnalyzedBriefSchema.parse(contraRes.body);
+    expect(contraParsed.contradictions.some((c) => c.quotes.includes("no payments"))).toBe(true);
+  });
+
+  it("uses TRUST_PROXY hop count for per-client rate limiting without trusting all proxies", async () => {
+    const prevTrustProxy = process.env.TRUST_PROXY;
+
+    try {
+      // Default (TRUST_PROXY=0): ignores X-Forwarded-For so both requests share one bucket
+      delete process.env.TRUST_PROXY;
+      const defaultApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(defaultApp.get("trust proxy")).toBe(0);
+
+      const d1 = await request(defaultApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(d1.status).toBe(200);
+
+      const d2 = await request(defaultApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.20")
+        .send({ text: "Build a website." });
+      expect(d2.status).toBe(429);
+
+      // TRUST_PROXY=1: separates rate-limit buckets by X-Forwarded-For client IP
+      process.env.TRUST_PROXY = "1";
+      const proxiedApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(proxiedApp.get("trust proxy")).toBe(1);
+
+      const p1 = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(p1.status).toBe(200);
+
+      const p1Repeat = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.10")
+        .send({ text: "Build a website." });
+      expect(p1Repeat.status).toBe(429);
+
+      const p2 = await request(proxiedApp)
+        .post("/api/analyze")
+        .set("X-Forwarded-For", "203.0.113.20")
+        .send({ text: "Build a website." });
+      expect(p2.status).toBe(200);
+
+      // Non-numeric / wildcard "true" must NOT trust all proxies
+      process.env.TRUST_PROXY = "true";
+      const unsafeApp = createApp({ adapter: new MockLlmAdapter(), rateLimitMax: 1 });
+      expect(unsafeApp.get("trust proxy")).toBe(0);
+    } finally {
+      if (prevTrustProxy === undefined) {
+        delete process.env.TRUST_PROXY;
+      } else {
+        process.env.TRUST_PROXY = prevTrustProxy;
+      }
+    }
+  });
+
+  it("does not emit false UNCLEAR flags on 'clean energy' or 'pay by cash or card at our shop', while keeping 'WordPress or React'", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+
+    const cleanEnergyRes = await request(app).post("/api/analyze").send({
+      text: "We are a clean energy startup looking for a company website with a gallery.",
+    });
+    expect(cleanEnergyRes.status).toBe(200);
+    const cleanEnergyParsed = AnalyzedBriefSchema.parse(cleanEnergyRes.body);
+    const designUnclear = cleanEnergyParsed.findings.filter(
+      (f) => f.status === "UNCLEAR" && f.category === "Design Direction"
+    );
+    expect(designUnclear).toHaveLength(0);
+
+    const cashOrCardRes = await request(app).post("/api/analyze").send({
+      text: "Build a website for our bakery where customers pay by cash or card at our shop.",
+    });
+    expect(cashOrCardRes.status).toBe(200);
+    const cashOrCardParsed = AnalyzedBriefSchema.parse(cashOrCardRes.body);
+    const choiceFlags = cashOrCardParsed.findings.filter(
+      (f) => f.status === "UNCLEAR" && f.category === "Unresolved Choice"
+    );
+    expect(choiceFlags).toHaveLength(0);
+
+    const stackChoiceRes = await request(app).post("/api/analyze").send({
+      text: "Build a company website using WordPress or React.",
+    });
+    expect(stackChoiceRes.status).toBe(200);
+    const stackChoiceParsed = AnalyzedBriefSchema.parse(stackChoiceRes.body);
+    const stackChoiceQuotes = stackChoiceParsed.findings
+      .filter((f) => f.status === "UNCLEAR" && f.category === "Unresolved Choice")
+      .flatMap((f) => f.quotes);
+    expect(stackChoiceQuotes).toContain("WordPress or React");
+  });
 });

@@ -34,7 +34,7 @@ export const FindingSchema = z
   .superRefine((finding, ctx) => {
     if (finding.status === "CONFIRMED" && finding.quotes.length < 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["quotes"],
         message: "CONFIRMED findings must include at least one exact quote.",
       });
@@ -45,7 +45,7 @@ export const FindingSchema = z
       !finding.flaggedForReview
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["quotes"],
         message:
           "UNCLEAR findings must quote every relevant passage unless flagged for review.",
@@ -53,7 +53,7 @@ export const FindingSchema = z
     }
     if (finding.status === "MISSING" && finding.quotes.length > 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["quotes"],
         message: "MISSING findings must not include quotes.",
       });
@@ -148,7 +148,7 @@ function validateFindingsChecklistAndQuestions(
     const f = data.findings[i]!;
     if (findingMap.has(f.id)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["findings", i, "id"],
         message: `Duplicate finding ID "${f.id}".`,
       });
@@ -156,7 +156,7 @@ function validateFindingsChecklistAndQuestions(
     findingMap.set(f.id, f);
     if (options.requireExtractedOrigin && f.origin !== "extracted") {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["findings", i, "origin"],
         message: "Model-generated findings must have origin 'extracted'.",
       });
@@ -167,7 +167,7 @@ function validateFindingsChecklistAndQuestions(
     const item = data.checklist[i]!;
     if (item.origin === "extracted" && item.findingIds.length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["checklist", i, "findingIds"],
         message: "Extracted checklist items must reference at least one CONFIRMED finding ID.",
       });
@@ -176,13 +176,13 @@ function validateFindingsChecklistAndQuestions(
       const target = findingMap.get(refId);
       if (!target) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["checklist", i, "findingIds"],
           message: `Checklist item references unknown finding ID "${refId}".`,
         });
       } else if (target.status !== "CONFIRMED") {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["checklist", i, "findingIds"],
           message: `Checklist item "${item.id}" references non-CONFIRMED finding "${refId}" (${target.status}).`,
         });
@@ -195,7 +195,7 @@ function validateFindingsChecklistAndQuestions(
     const q = data.questions[i]!;
     if (seenRanks.has(q.rank)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["questions", i, "rank"],
         message: `Duplicate question rank ${q.rank}.`,
       });
@@ -204,7 +204,7 @@ function validateFindingsChecklistAndQuestions(
 
     if (q.findingId && !findingMap.has(q.findingId)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["questions", i, "findingId"],
         message: `Question references unknown finding ID "${q.findingId}".`,
       });
@@ -214,14 +214,14 @@ function validateFindingsChecklistAndQuestions(
       const prev = data.questions[i - 1]!;
       if (q.rank <= prev.rank) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["questions", i, "rank"],
           message: "Questions must be ordered by ascending rank (most blocking first).",
         });
       }
       if (BLOCKER_WEIGHT[q.blockerLevel] > BLOCKER_WEIGHT[prev.blockerLevel]) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["questions", i, "blockerLevel"],
           message:
             "Questions must be ranked in descending blocker severity (highest blockers first).",
@@ -293,7 +293,12 @@ export type AnalysisStrategy = z.infer<typeof AnalysisStrategySchema>;
 export function createAnalyzeInputSchema(maxChars = MAX_REQUEST_CHARS_DEFAULT) {
   return z.object({
     text: z
-      .string({ required_error: "Request text is required." })
+      .string({
+        error: (issue) =>
+          issue.input === undefined
+            ? "Request text is required."
+            : "Request text must be a string.",
+      })
       .transform((val) => val.replace(/\r\n/g, "\n"))
       .refine((val) => val.trim().length > 0, {
         message: "Please paste a client request before analyzing.",

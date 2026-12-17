@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
 import {
   applyClarificationReplyToBrief,
+  buildClarifyStatusMessages,
+  canSyncReplyInCurrentBrowser,
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationSnapshot,
   parseClarificationReplyFlexible,
   parseClarificationReplyInput,
+  resolveClarifySnapshotState,
 } from "../client/src/utils/clarificationLink.js";
 import {
   buildShareableClientNotes,
@@ -144,7 +147,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     const docxBlob = await createConfirmedBriefDocxBlob(brief, meta);
     expect(docxBlob.size).toBeGreaterThan(1000);
 
-    const pdfBlob = createConfirmedBriefPdfBlob(brief, meta);
+    const pdfBlob = await createConfirmedBriefPdfBlob(brief, meta);
     expect(pdfBlob.size).toBeGreaterThan(500);
     const pdfHeader = await pdfBlob.slice(0, 5).text();
     expect(pdfHeader).toBe("%PDF-");
@@ -170,5 +173,78 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     );
     expect(fallbackNote).not.toBeNull();
     expect(fallbackNote?.answers[0]?.answer).toContain("Quick update:");
+  });
+
+  it("treats clarify sync as connected ONLY when this browser already holds the saved project snapshot", () => {
+    const storeMap = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => storeMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storeMap.set(k, v);
+      },
+      removeItem: (k: string) => {
+        storeMap.delete(k);
+      },
+    };
+
+    // On a client's separate device (no saved snapshot in localStorage), projectId alone is NOT synced
+    expect(canSyncReplyInCurrentBrowser("proj_remote_1", store)).toBe(false);
+    const unsyncedCopy = buildClarifyStatusMessages({
+      syncedConnected: false,
+      projectTitle: "Bakery Website",
+      rating: 5,
+    });
+    expect(unsyncedCopy.popupTitle.toLowerCase()).toContain("not sent yet");
+    expect(unsyncedCopy.thankYouBody.toLowerCase()).toContain("not");
+    expect(unsyncedCopy.thankYouBody.toLowerCase()).not.toContain("delivered");
+    expect(unsyncedCopy.feedbackNotice.toLowerCase()).toContain("not");
+
+    // When the browser DOES hold the workspace snapshot for that projectId, auto-sync IS active
+    storeMap.set("briefready_clarify_snap_proj_local_1", JSON.stringify({ v: 1, projectTitle: "Local", summary: "", confirmedPoints: [], questions: [] }));
+    expect(canSyncReplyInCurrentBrowser("proj_local_1", store)).toBe(true);
+    const syncedCopy = buildClarifyStatusMessages({
+      syncedConnected: true,
+      projectTitle: "Local",
+      rating: 5,
+    });
+    expect(syncedCopy.popupTitle).toBe("Answers connected to BriefReady!");
+  });
+
+  it("shows invalid link error instead of sample snapshot when a token or projectId fails to load", () => {
+    const emptyStore = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+
+    // No projectId and no token -> sample preview allowed
+    expect(
+      resolveClarifySnapshotState({ projectId: "", token: "", storage: emptyStore }).kind
+    ).toBe("sample");
+
+    // Corrupted token -> MUST return invalid (never sample fallback)
+    const badToken = resolveClarifySnapshotState({
+      projectId: "",
+      token: "corrupted-invalid-token",
+      storage: emptyStore,
+    });
+    expect(badToken.kind).toBe("invalid");
+
+    // Unknown projectId without valid token -> MUST return invalid
+    const missingProject = resolveClarifySnapshotState({
+      projectId: "proj_does_not_exist",
+      token: "",
+      storage: emptyStore,
+    });
+    expect(missingProject.kind).toBe("invalid");
+
+    // Valid token with unknown projectId -> loads from token cleanly
+    const validToken = encodeClarificationSnapshot(sampleEditableBrief());
+    const fromToken = resolveClarifySnapshotState({
+      projectId: "proj_other_device",
+      token: validToken,
+      storage: emptyStore,
+    });
+    expect(fromToken.kind).toBe("loaded");
   });
 });

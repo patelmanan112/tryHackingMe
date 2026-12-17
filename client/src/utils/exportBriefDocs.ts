@@ -1,13 +1,4 @@
-import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  HeadingLevel,
-  Packer,
-  Paragraph,
-  TextRun,
-} from "docx";
-import { jsPDF } from "jspdf";
+import type { Paragraph as DocxParagraph } from "docx";
 import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
 import type { EditableBriefState } from "./formatCopy.js";
 
@@ -125,6 +116,15 @@ export async function createConfirmedBriefDocxBlob(
   brief: EditableBriefState,
   meta: { provider: ProviderPublicInfo }
 ): Promise<Blob> {
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    TextRun,
+  } = await import("docx");
   const confirmed = brief.findings.filter((f) => f.status === "CONFIRMED");
   const unclear = brief.findings.filter((f) => f.status === "UNCLEAR");
   const missing = brief.findings.filter((f) => f.status === "MISSING");
@@ -153,7 +153,7 @@ export async function createConfirmedBriefDocxBlob(
       ],
     });
 
-  const children: Paragraph[] = [
+  const children: DocxParagraph[] = [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
       spacing: { after: 80 },
@@ -368,10 +368,11 @@ export async function createConfirmedBriefDocxBlob(
   return Packer.toBlob(doc);
 }
 
-export function createConfirmedBriefPdfBlob(
+export async function createConfirmedBriefPdfBlob(
   brief: EditableBriefState,
   meta: { provider: ProviderPublicInfo }
-): Blob {
+): Promise<Blob> {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -487,10 +488,10 @@ export async function downloadConfirmedBriefDocx(
   triggerBlobDownload(blob, `${toSlug(brief.projectTitle)}-confirmed-brief.docx`);
 }
 
-export function downloadConfirmedBriefPdf(
+export async function downloadConfirmedBriefPdf(
   brief: EditableBriefState,
   meta: { provider: ProviderPublicInfo }
-): void {
-  const blob = createConfirmedBriefPdfBlob(brief, meta);
+): Promise<void> {
+  const blob = await createConfirmedBriefPdfBlob(brief, meta);
   triggerBlobDownload(blob, `${toSlug(brief.projectTitle)}-confirmed-brief.pdf`);
 }
