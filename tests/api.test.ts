@@ -531,4 +531,46 @@ describe("POST /api/analyze", () => {
       }
     }
   });
+
+  it("excludes negated features from CONFIRMED and checklist while keeping 'not only X but also Y' and contradiction flags", async () => {
+    const app = createApp({ adapter: new MockLlmAdapter() });
+
+    const negatedRes = await request(app).post("/api/analyze").send({
+      text: "We do NOT need a mobile app. No login and no Stripe, just a website.",
+    });
+    expect(negatedRes.status).toBe(200);
+    const negatedParsed = AnalyzedBriefSchema.parse(negatedRes.body);
+    const confirmedQuotes = negatedParsed.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(confirmedQuotes).toEqual(["website"]);
+
+    const checklistText = negatedParsed.checklist.map((c) => c.title.toLowerCase()).join(" ");
+    expect(checklistText).not.toContain("mobile app");
+    expect(checklistText).not.toContain("login");
+    expect(checklistText).not.toContain("stripe");
+
+    const warningText = negatedParsed.warnings.join(" ").toLowerCase();
+    expect(warningText).toContain("excluded");
+    expect(warningText).toContain("mobile app");
+
+    // "not only X but also Y" must NOT be treated as negation
+    const notOnlyRes = await request(app).post("/api/analyze").send({
+      text: "We need not only a website but also Stripe.",
+    });
+    expect(notOnlyRes.status).toBe(200);
+    const notOnlyConfirmed = AnalyzedBriefSchema.parse(notOnlyRes.body)
+      .findings.filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(notOnlyConfirmed).toContain("website");
+    expect(notOnlyConfirmed).toContain("stripe");
+
+    // Contradiction detector still detects "no payments" vs "Stripe"
+    const contraRes = await request(app).post("/api/analyze").send({
+      text: "[Initial Request]\nBuild a website with no payments.\n\n[Follow-up #1]\nWe actually need Stripe checkout.",
+    });
+    expect(contraRes.status).toBe(200);
+    const contraParsed = AnalyzedBriefSchema.parse(contraRes.body);
+    expect(contraParsed.contradictions.some((c) => c.quotes.includes("no payments"))).toBe(true);
+  });
 });

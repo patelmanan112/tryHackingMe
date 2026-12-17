@@ -77,6 +77,7 @@ Return ONLY a single valid JSON object (no markdown fences, no commentary) match
 
 STRICT EVIDENCE & SCHEMA RULES (FAILURE REJECTS OUTPUT):
 1. CONFIRMED: Explicit and unambiguous in <client_request_data>. "quotes" MUST contain >= 1 exact, character-for-character, case-sensitive substring present verbatim in <client_request_data>.
+   - NEGATION RULE: Never mark items negated in the same clause via no / not / without / don't need / doesn't want (e.g., "We do NOT need a mobile app. No login and no Stripe") as CONFIRMED, and never include negated items in checklist. Note that "not only X but also Y" is NOT a negation.
 2. UNCLEAR: Stated in <client_request_data>, but vague, subjective, contradictory, or open-ended (e.g. "ASAP", "modern", "simple", "affordable", "WordPress or React"). "quotes" MUST contain >= 1 exact verbatim substring.
 3. MISSING: Critical decision NOT settled in <client_request_data>. "quotes" MUST be [] (empty array — never invent quotes).
 4. checklist: Every item MUST have >= 1 ID in "findingIds", and EVERY referenced ID MUST belong to a CONFIRMED finding. Never reference UNCLEAR or MISSING findings in checklist.

@@ -10,6 +10,7 @@ import type {
 } from "../../shared/schema.js";
 import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
 import { transcribeWithLocalWhisper } from "../services/localWhisper.js";
+import { isMatchNegatedInClause } from "../validation/negation.js";
 import {
   ProviderUpstreamError,
   type ExtractOptions,
@@ -479,13 +480,22 @@ const UNCLEAR_RULES: UnclearRule[] = [
   },
 ];
 
-function extractExactMatches(input: string, regex: RegExp): string[] {
+function extractExactMatches(
+  input: string,
+  regex: RegExp,
+  options?: { skipNegated?: boolean }
+): string[] {
   const globalFlags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
   const globalRegex = new RegExp(regex.source, globalFlags);
   const matches: string[] = [];
   for (const m of input.matchAll(globalRegex)) {
     const quote = m[0];
-    if (quote && input.includes(quote) && !matches.includes(quote)) {
+    const idx = m.index ?? -1;
+    if (!quote || !input.includes(quote)) continue;
+    if (options?.skipNegated && idx >= 0 && isMatchNegatedInClause(input, idx)) {
+      continue;
+    }
+    if (!matches.includes(quote)) {
       matches.push(quote);
     }
   }
@@ -601,7 +611,9 @@ export class MockLlmAdapter implements LlmAdapter {
     const confirmedRuleMatches: Array<{ rule: ConfirmedRule; primaryQuote: string }> = [];
 
     for (const rule of CONFIRMED_RULES) {
-      const matches = extractExactMatches(requestText, rule.pattern);
+      const matches = extractExactMatches(requestText, rule.pattern, {
+        skipNegated: true,
+      });
       if (matches.length === 0) continue;
 
       const freshMatches = matches.filter((m) => {

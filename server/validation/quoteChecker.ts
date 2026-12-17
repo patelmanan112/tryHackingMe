@@ -9,6 +9,10 @@ import {
   type UpcomingQuestion,
 } from "../../shared/schema.js";
 import { detectDeterministicContradictions } from "../services/contradictionDetector.js";
+import {
+  areAllOccurrencesNegated,
+  extractNegatedExclusions,
+} from "./negation.js";
 
 export interface ReconciliationResult {
   findings: Finding[];
@@ -68,6 +72,25 @@ export function verifyAndReconcileExtraction(
         flaggedForReview: true,
         reviewReason:
           "Downgraded from CONFIRMED: one or more quotes did not appear verbatim in the original request.",
+      };
+    }
+
+    if (
+      finding.status === "CONFIRMED" &&
+      validQuotes.length > 0 &&
+      validQuotes.every((q) => areAllOccurrencesNegated(inputText, q))
+    ) {
+      warnings.push(
+        `Finding "${finding.id}" (${finding.category}) was downgraded from CONFIRMED because the client negated/excluded "${validQuotes[0]}".`
+      );
+      return {
+        ...finding,
+        status: "UNCLEAR",
+        quotes: validQuotes,
+        origin: "extracted",
+        flaggedForReview: true,
+        reviewReason:
+          "Downgraded from CONFIRMED: quoted phrase was excluded/negated by the client.",
       };
     }
 
@@ -184,6 +207,13 @@ export function verifyAndReconcileExtraction(
         id: `contra_${verifiedContradictions.length + 1}`,
       });
     }
+  }
+
+  const negatedExclusions = extractNegatedExclusions(inputText);
+  if (negatedExclusions.length > 0) {
+    warnings.push(
+      `Excluded by client (not confirmed in scope or checklist): ${negatedExclusions.join(", ")}.`
+    );
   }
 
   return {
