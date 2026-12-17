@@ -157,5 +157,14 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(parsed?.answers[0]?.questionId).toBe("q1");
     expect(parsed?.answers[0]?.findingId).toBe("f2");
     expect(parsed?.answers[0]?.answer).toBe("Launch on 2027-02-01");
+
+    // Also accepts plain clarification notes when openQuestions is already empty or starts with 'Quick...'
+    const fallbackNote = parseClarificationReplyFlexible(
+      "Quick update: client confirmed domain access is ready.",
+      [],
+      brief.projectTitle
+    );
+    expect(fallbackNote).not.toBeNull();
+    expect(fallbackNote?.answers[0]?.answer).toContain("Quick update:");
   });
 });
