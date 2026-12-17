@@ -5,6 +5,7 @@ import {
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationSnapshot,
+  parseClarificationReplyFlexible,
   parseClarificationReplyInput,
 } from "../client/src/utils/clarificationLink.js";
 import {
@@ -143,5 +144,18 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(pdfBlob.size).toBeGreaterThan(500);
     const pdfHeader = await pdfBlob.slice(0, 5).text();
     expect(pdfHeader).toBe("%PDF-");
+  });
+
+  it("parses plain line-by-line client answers without requiring tokens", () => {
+    const brief = sampleEditableBrief();
+    const parsed = parseClarificationReplyFlexible(
+      "1. Launch on 2027-02-01",
+      brief.questions,
+      brief.projectTitle
+    );
+    expect(parsed).not.toBeNull();
+    expect(parsed?.answers[0]?.questionId).toBe("q1");
+    expect(parsed?.answers[0]?.findingId).toBe("f2");
+    expect(parsed?.answers[0]?.answer).toBe("Launch on 2027-02-01");
   });
 });
