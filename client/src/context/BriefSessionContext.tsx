@@ -23,9 +23,13 @@ import {
   type UserAccount,
 } from "../utils/authStorage.js";
 import {
+  CLARIFY_CHANNEL_NAME,
+  PENDING_FEEDBACK_PREFIX,
+  PENDING_REPLY_PREFIX,
   applyClarificationReplyToBrief,
   parseClarificationReplyFlexible,
   type ClientClarificationReply,
+  type ClientFeedbackEntry,
 } from "../utils/clarificationLink.js";
 import type { EditableBriefState } from "../utils/formatCopy.js";
 import {
@@ -35,9 +39,6 @@ import {
   createProjectHistoryEntry,
   type ProjectHistoryEntry,
 } from "../utils/projectHistory.js";
-
-export const CLARIFY_CHANNEL_NAME = "briefready_clarify";
-export const PENDING_REPLY_PREFIX = "briefready_pending_reply_";
 
 declare const __INITIAL_PROVIDER__: ProviderPublicInfo;
 
@@ -254,6 +255,25 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const applyIncomingFeedback = (pid: string, fb: ClientFeedbackEntry) => {
+      if (!pid || !fb) return;
+      setHistory((prev) =>
+        prev.map((entry) => {
+          if (entry.id !== pid) return entry;
+          if (entry.clientFeedbacks?.some((f) => f.id === fb.id)) return entry;
+          return {
+            ...entry,
+            clientFeedbacks: [...(entry.clientFeedbacks ?? []), fb],
+          };
+        })
+      );
+      try {
+        window.localStorage.removeItem(`${PENDING_FEEDBACK_PREFIX}${pid}`);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+
     // Consume any pending replies submitted while this tab wasn't mounted
     try {
       for (let i = 0; i < window.localStorage.length; i++) {
@@ -265,6 +285,13 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
             const parsed = JSON.parse(rawVal) as ClientClarificationReply;
             applyIncomingReply(pid, parsed);
           }
+        } else if (storageKey && storageKey.startsWith(PENDING_FEEDBACK_PREFIX)) {
+          const pid = storageKey.slice(PENDING_FEEDBACK_PREFIX.length);
+          const rawVal = window.localStorage.getItem(storageKey);
+          if (rawVal) {
+            const parsed = JSON.parse(rawVal) as ClientFeedbackEntry;
+            applyIncomingFeedback(pid, parsed);
+          }
         }
       }
     } catch {
@@ -272,13 +299,17 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     }
 
     const onStorage = (ev: StorageEvent) => {
-      if (!ev.key || !ev.key.startsWith(PENDING_REPLY_PREFIX) || !ev.newValue) {
-        return;
-      }
+      if (!ev.key || !ev.newValue) return;
       try {
-        const pid = ev.key.slice(PENDING_REPLY_PREFIX.length);
-        const parsed = JSON.parse(ev.newValue) as ClientClarificationReply;
-        applyIncomingReply(pid, parsed);
+        if (ev.key.startsWith(PENDING_REPLY_PREFIX)) {
+          const pid = ev.key.slice(PENDING_REPLY_PREFIX.length);
+          const parsed = JSON.parse(ev.newValue) as ClientClarificationReply;
+          applyIncomingReply(pid, parsed);
+        } else if (ev.key.startsWith(PENDING_FEEDBACK_PREFIX)) {
+          const pid = ev.key.slice(PENDING_FEEDBACK_PREFIX.length);
+          const parsed = JSON.parse(ev.newValue) as ClientFeedbackEntry;
+          applyIncomingFeedback(pid, parsed);
+        }
       } catch {
         // Ignore malformed storage payload
       }
@@ -288,9 +319,22 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel(CLARIFY_CHANNEL_NAME);
-      channel.onmessage = (ev: MessageEvent<{ type?: string; pid?: string; reply?: ClientClarificationReply }>) => {
+      channel.onmessage = (
+        ev: MessageEvent<{
+          type?: string;
+          pid?: string;
+          reply?: ClientClarificationReply;
+          feedback?: ClientFeedbackEntry;
+        }>
+      ) => {
         if (ev.data?.type === "clarify_reply" && ev.data.pid && ev.data.reply) {
           applyIncomingReply(ev.data.pid, ev.data.reply);
+        } else if (
+          ev.data?.type === "clarify_feedback" &&
+          ev.data.pid &&
+          ev.data.feedback
+        ) {
+          applyIncomingFeedback(ev.data.pid, ev.data.feedback);
         }
       };
     }

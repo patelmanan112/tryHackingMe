@@ -224,7 +224,7 @@ export function AuthPage() {
               className="btn-secondary inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] border-[#1D4ED8]/30 bg-[#EFF6FF] px-4 text-[13px] font-medium text-[#1D4ED8] hover:bg-[#DBEAFE]"
             >
               <Sparkles size={14} aria-hidden="true" />
-              <span>Instant Demo Login (For Judges &amp; Reviewers)</span>
+              <span>Instant Demo Account</span>
             </button>
           </div>
 

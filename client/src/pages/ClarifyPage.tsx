@@ -1,17 +1,27 @@
-import { ArrowRight, Check, CheckCircle2, Copy, FileCheck2, Link2, Send } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  FileCheck2,
+  Link2,
+  MessageSquareHeart,
+  Send,
+  Star,
+  X,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
   CLARIFY_CHANNEL_NAME,
+  PENDING_FEEDBACK_PREFIX,
   PENDING_REPLY_PREFIX,
-} from "../context/BriefSessionContext.js";
-import {
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationReplyToken,
   loadClarificationSnapshotForProject,
   type ClarificationSnapshot,
   type ClientClarificationReply,
+  type ClientFeedbackEntry,
 } from "../utils/clarificationLink.js";
 
 const SAMPLE_SNAPSHOT: ClarificationSnapshot = {
@@ -51,6 +61,14 @@ const SAMPLE_SNAPSHOT: ClarificationSnapshot = {
   ],
 };
 
+const RATING_OPTIONS: Array<{ rating: number; label: string }> = [
+  { rating: 5, label: "Very clear" },
+  { rating: 4, label: "Clear" },
+  { rating: 3, label: "Okay" },
+  { rating: 2, label: "Unclear" },
+  { rating: 1, label: "Needs a call" },
+];
+
 export function ClarifyPage() {
   const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
   const [searchParams] = useSearchParams();
@@ -71,23 +89,33 @@ export function ClarifyPage() {
   const [answersById, setAnswersById] = useState<Record<string, string>>({});
   const [extraNotes, setExtraNotes] = useState("");
   const [generatedReply, setGeneratedReply] = useState<string | null>(null);
-  const [returnPath, setReturnPath] = useState<string | null>(null);
   const [returnUrl, setReturnUrl] = useState<string | null>(null);
   const [syncedConnected, setSyncedConnected] = useState(false);
   const [copied, setCopied] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showSubmitNotification, setShowSubmitNotification] = useState(false);
-  const confirmationRef = useRef<HTMLElement | null>(null);
+
+  // Popup + auto-opened Feedback section state
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+
+  const feedbackSectionRef = useRef<HTMLElement | null>(null);
 
   const handleGenerateReply = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
 
-    const hasAnyAnswer =
-      snapshot.questions.some((q) => (answersById[q.id] ?? "").trim().length > 0) ||
-      extraNotes.trim().length > 0;
-    if (!hasAnyAnswer) {
-      setSubmitError("Please answer at least one question or add a note before submitting.");
+    const answeredCount = snapshot.questions.filter(
+      (q) => (answersById[q.id] ?? "").trim().length > 0
+    ).length;
+
+    if (answeredCount === 0 && extraNotes.trim().length === 0) {
+      setSubmitError(
+        "Please answer at least one question or add a message before submitting."
+      );
       return;
     }
 
@@ -110,12 +138,11 @@ export function ClarifyPage() {
     const block = encodeClarificationReplyBlock(reply);
     const replyToken = encodeClarificationReplyToken(reply);
     setGeneratedReply(block);
-    setShowSubmitNotification(true);
-    window.setTimeout(() => {
-      confirmationRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }, 60);
+    setIsSubmitted(true);
+    setShowSuccessPopup(true);
+    setIsFeedbackOpen(true);
 
-    // Auto-connect answers directly back to the BriefReady workspace tab
+    // Connect answers directly back to BriefReady workspace
     if (projectId && typeof window !== "undefined") {
       try {
         window.localStorage.setItem(
@@ -132,16 +159,60 @@ export function ClarifyPage() {
         setSyncedConnected(false);
       }
 
-      const nextPath = `/project/${encodeURIComponent(projectId)}`;
-      setReturnPath(nextPath);
       setReturnUrl(
-        `${window.location.origin}${nextPath}?r=${encodeURIComponent(replyToken)}`
+        `${window.location.origin}/project/${encodeURIComponent(projectId)}?r=${encodeURIComponent(replyToken)}`
       );
     } else if (typeof window !== "undefined") {
-      const fallbackUrl = `${window.location.origin}/?r=${encodeURIComponent(replyToken)}`;
-      setReturnPath(null);
-      setReturnUrl(fallbackUrl);
+      setReturnUrl(
+        `${window.location.origin}/?r=${encodeURIComponent(replyToken)}`
+      );
     }
+  };
+
+  const closePopupAndFocusFeedback = () => {
+    setShowSuccessPopup(false);
+    setIsFeedbackOpen(true);
+    window.setTimeout(() => {
+      feedbackSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 60);
+  };
+
+  const handleFeedbackSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosen =
+      RATING_OPTIONS.find((r) => r.rating === feedbackRating) ?? RATING_OPTIONS[0]!;
+    const entry: ClientFeedbackEntry = {
+      id: `fb_${Date.now()}`,
+      rating: chosen.rating,
+      label: chosen.label,
+      comment: feedbackComment.trim(),
+      submittedAt: new Date().toISOString(),
+    };
+
+    if (projectId && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          `${PENDING_FEEDBACK_PREFIX}${projectId}`,
+          JSON.stringify(entry)
+        );
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel(CLARIFY_CHANNEL_NAME);
+          ch.postMessage({
+            type: "clarify_feedback",
+            pid: projectId,
+            feedback: entry,
+          });
+          ch.close();
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    setFeedbackSubmitted(true);
   };
 
   const handleCopy = async (text: string) => {
@@ -155,61 +226,94 @@ export function ClarifyPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {showSubmitNotification && (
+    <div className="space-y-6">
+      {/* Standalone client-only brand bar (no links to internal agency routes) */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1B16]/10 pb-4">
+        <div className="flex items-center gap-2.5 text-[#1F1B16]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#1F1B16] text-[#FDFBF7]">
+            <FileCheck2 size={16} strokeWidth={1.6} aria-hidden="true" />
+          </span>
+          <div>
+            <span className="text-[16px] font-medium leading-none">
+              BriefReady
+            </span>
+            <p className="mt-0.5 text-[11px] text-[#7B7266]">
+              Client Scope Confirmation Link
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full border border-[#1D4ED8]/20 bg-[#EFF6FF] px-3 py-1 font-mono text-[11px] font-medium text-[#1D4ED8]">
+          {isDemoMode ? "Client Answer Preview" : "Client Answer Access Only"}
+        </span>
+      </header>
+
+      {/* Modal Popup on Submit: "Answers connected to BriefReady!" */}
+      {showSuccessPopup && (
         <div
-          role="status"
-          aria-live="polite"
-          className="sticky top-20 z-30 flex items-start justify-between gap-3 rounded-[12px] border border-[#166534]/30 bg-[#F0FDF4] px-4 py-3 text-[13px] text-[#166534] shadow-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="popup-answers-connected-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1B16]/45 p-4 backdrop-blur-[2px]"
         >
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[#166534]" aria-hidden="true" />
-            <div>
-              <p className="font-medium text-[#1F1B16]">
-                Your answers have been submitted!
-              </p>
-              <p className="mt-0.5 text-[12px] text-[#166534]">
-                {syncedConnected
-                  ? "Connected directly to the BriefReady brief. You can close this tab or click below to view the updated scope."
-                  : "Your structured response is ready below to send to your project lead."}
-              </p>
+          <div className="paper-panel relative w-full max-w-md rounded-[18px] border-[#166534]/30 bg-[#FDFBF7] p-6 shadow-xl">
+            <button
+              type="button"
+              onClick={closePopupAndFocusFeedback}
+              aria-label="Close popup"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16]"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#166534]/25 bg-[#F0FDF4] text-[#166534]">
+              <CheckCircle2 size={22} aria-hidden="true" />
+            </div>
+
+            <h2
+              id="popup-answers-connected-title"
+              className="mt-4 font-serif text-[24px] leading-tight text-[#1F1B16]"
+            >
+              Answers connected to BriefReady!
+            </h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-[#5E554A]">
+              {syncedConnected
+                ? "Your answers and message have been submitted and sent directly to your project lead."
+                : "Your answers have been captured cleanly. Use the optional cross-device backup link below if sharing across separate computers."}
+            </p>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={closePopupAndFocusFeedback}
+                className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
+              >
+                <span>Share Quick Feedback</span>
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSubmitNotification(false)}
-            className="text-[12px] font-medium text-[#166534] underline underline-offset-2"
-          >
-            Dismiss
-          </button>
         </div>
       )}
 
+      {/* Brief Context */}
       <div className="paper-panel rounded-[16px] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#1D4ED8]/20 bg-[#EFF6FF] px-3 py-1 font-mono text-[11px] font-medium text-[#1D4ED8]">
-            <FileCheck2 size={13} aria-hidden="true" />
-            <span>
-              {isDemoMode
-                ? "Client Clarification Preview (Demo)"
-                : "Client Clarification Portal · Read-Only Brief"}
-            </span>
-          </div>
-          <Link
-            to="/"
-            className="text-[12px] font-medium text-[#5E554A] underline-offset-4 hover:text-[#1F1B16] hover:underline"
-          >
-            Back to BriefReady studio
-          </Link>
-        </div>
-
-        <h1 className="mt-4 font-serif text-[28px] leading-tight text-[#1F1B16]">
+        <h1 className="font-serif text-[28px] leading-tight text-[#1F1B16]">
           {snapshot.projectTitle}
         </h1>
         {snapshot.summary && (
           <p className="mt-2 text-[14px] leading-relaxed text-[#5E554A]">
             {snapshot.summary}
           </p>
+        )}
+
+        {snapshot.originalMessage && (
+          <details className="mt-4 rounded-[12px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-4 py-3 text-[13px]">
+            <summary className="cursor-pointer font-medium text-[#1F1B16] select-none">
+              Original client message sent
+            </summary>
+            <p className="mt-2 whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-[#5E554A]">
+              {snapshot.originalMessage}
+            </p>
+          </details>
         )}
 
         {snapshot.confirmedPoints.length > 0 && (
@@ -235,6 +339,7 @@ export function ClarifyPage() {
         )}
       </div>
 
+      {/* Answer Form */}
       <form
         onSubmit={handleGenerateReply}
         className="paper-panel space-y-5 rounded-[16px] p-6"
@@ -244,8 +349,7 @@ export function ClarifyPage() {
             Questions to confirm before kickoff
           </h2>
           <p className="mt-1 text-[13px] text-[#5E554A]">
-            Fill in your answers below and send the generated response back to your
-            project lead.
+            Fill in your answers below and submit to confirm your project scope.
           </p>
         </div>
 
@@ -269,7 +373,7 @@ export function ClarifyPage() {
         <div className="space-y-4">
           {snapshot.questions.length === 0 ? (
             <p className="rounded-[12px] border border-[#1F1B16]/10 bg-[#F7F4EE] p-4 text-[13px] text-[#5E554A]">
-              All tracked questions have already been answered. Add any final notes
+              All tracked questions have already been answered. Add any final message
               below.
             </p>
           ) : (
@@ -318,14 +422,14 @@ export function ClarifyPage() {
             htmlFor="client-extra-notes"
             className="block text-[13px] font-medium text-[#1F1B16]"
           >
-            Additional constraints or notes (optional)
+            Client message / additional details (optional)
           </label>
           <textarea
             id="client-extra-notes"
             rows={2}
             value={extraNotes}
             onChange={(e) => setExtraNotes(e.target.value)}
-            placeholder="Any timeline updates, budget caps, or assets ready to share..."
+            placeholder="Write a message to attach with your answers (timeline updates, budget cap, assets ready)..."
             className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-[#FDFBF7] px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
@@ -344,92 +448,139 @@ export function ClarifyPage() {
             type="submit"
             className="btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-5 text-[14px] font-medium sm:w-auto"
           >
-            {showSubmitNotification ? (
+            {isSubmitted ? (
               <CheckCircle2 size={15} aria-hidden="true" />
             ) : (
               <Send size={15} aria-hidden="true" />
             )}
-            <span>
-              {showSubmitNotification
-                ? "Submitted ✓"
-                : projectId
-                  ? "Submit & connect answers"
-                  : "Submit answers"}
-            </span>
+            <span>{isSubmitted ? "Answers submitted ✓" : "Submit answers"}</span>
           </button>
 
-          {showSubmitNotification && (
+          {isSubmitted && (
             <span className="text-[13px] font-medium text-[#166534]">
-              Your answers have been submitted.
+              Answers connected to BriefReady!
             </span>
           )}
         </div>
       </form>
 
-      {generatedReply && (
+      {/* Auto-Opened Client Feedback Section after submission */}
+      {isFeedbackOpen && (
         <section
-          ref={confirmationRef}
-          className="paper-panel space-y-3 rounded-[16px] border-[#166534]/25 bg-[#F0FDF4]/60 p-6"
+          ref={feedbackSectionRef}
+          aria-labelledby="client-feedback-heading"
+          className="paper-panel space-y-4 rounded-[16px] border-[#1D4ED8]/25 bg-[#FDFBF7] p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[16px] font-medium text-[#1F1B16]">
-              {syncedConnected
-                ? "Answers connected to BriefReady!"
-                : "Clarification response ready"}
-            </h2>
-            {syncedConnected && (
-              <span className="rounded-[6px] border border-[#166534]/25 bg-white px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#166534]">
-                Synced automatically
-              </span>
-            )}
-          </div>
-          <p className="text-[13px] text-[#5E554A]">
-            {syncedConnected
-              ? "Your answers have already been sent to the open BriefReady workspace tab. You can switch back directly or click below to view the v1 → v2 Scope Diff."
-              : "Send the return link below back to your project lead so they can apply your answers with one click."}
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            {returnPath && (
-              <Link
-                to={returnPath}
-                className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
-              >
-                <span>Open updated brief &amp; v1 → v2 diff</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            )}
-            {returnUrl && (
-              <button
-                type="button"
-                onClick={() => void handleCopy(returnUrl)}
-                className="btn-secondary inline-flex h-10 items-center gap-1.5 rounded-[8px] px-4 text-[13px] font-medium"
-              >
-                <Link2 size={14} />
-                <span>{copied ? "Copied!" : "Copy 1-click return link"}</span>
-              </button>
-            )}
-          </div>
-
-          <details className="rounded-[10px] border border-[#1F1B16]/12 bg-white/80 px-3.5 py-2.5 text-[12px]">
-            <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
-              Manual backup token (for cross-device paste)
-            </summary>
-            <textarea
-              readOnly
-              rows={2}
-              value={generatedReply}
-              className="mt-2 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 font-mono text-[11px] text-[#1F1B16]"
+          <div className="flex items-center gap-2">
+            <MessageSquareHeart
+              size={18}
+              className="text-[#1D4ED8]"
+              aria-hidden="true"
             />
-            <button
-              type="button"
-              onClick={() => void handleCopy(generatedReply)}
-              className="btn-secondary mt-2 inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+            <div>
+              <h2
+                id="client-feedback-heading"
+                className="text-[17px] font-medium text-[#1F1B16]"
+              >
+                Client Feedback
+              </h2>
+              <p className="text-[13px] text-[#5E554A]">
+                How clear were these scope questions and brief summary?
+              </p>
+            </div>
+          </div>
+
+          {feedbackSubmitted ? (
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-[12px] border border-[#166534]/25 bg-[#F0FDF4] p-4 text-[13px] font-medium text-[#166534]"
             >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              <span>{copied ? "Copied" : "Copy backup token"}</span>
-            </button>
-          </details>
+              <CheckCircle2 size={17} aria-hidden="true" />
+              <span>Thank you! Your feedback has been submitted.</span>
+            </div>
+          ) : (
+            <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {RATING_OPTIONS.map((opt) => {
+                  const selected = feedbackRating === opt.rating;
+                  return (
+                    <button
+                      key={opt.rating}
+                      type="button"
+                      onClick={() => setFeedbackRating(opt.rating)}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-colors ${
+                        selected
+                          ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "border-[#1F1B16]/12 bg-white text-[#5E554A] hover:bg-[#F7F4EE]"
+                      }`}
+                    >
+                      <Star
+                        size={13}
+                        className={selected ? "fill-[#1D4ED8] text-[#1D4ED8]" : ""}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {opt.rating}/5 · {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="client-feedback-comment"
+                  className="block text-[13px] font-medium text-[#1F1B16]"
+                >
+                  Additional feedback (optional)
+                </label>
+                <textarea
+                  id="client-feedback-comment"
+                  rows={2}
+                  value={feedbackComment}
+                  onChange={(e) => setFeedbackComment(e.target.value)}
+                  placeholder="Was anything missing or confusing? Share quick feedback for your project lead..."
+                  className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn-primary inline-flex h-10 items-center gap-2 rounded-[8px] px-4 text-[13px] font-medium"
+              >
+                <Send size={14} aria-hidden="true" />
+                <span>Submit Feedback</span>
+              </button>
+            </form>
+          )}
+
+          {generatedReply && (
+            <details className="rounded-[10px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3.5 py-2.5 text-[12px]">
+              <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
+                Optional cross-device backup (only needed on separate computers)
+              </summary>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {returnUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(returnUrl)}
+                    className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+                  >
+                    <Link2 size={13} />
+                    <span>{copied ? "Copied!" : "Copy return link"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(generatedReply)}
+                  className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+                >
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copied ? "Copied!" : "Copy backup token"}</span>
+                </button>
+              </div>
+            </details>
+          )}
         </section>
       )}
     </div>

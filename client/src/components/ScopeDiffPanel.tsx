@@ -13,14 +13,17 @@ import {
   encodeClarificationSnapshot,
   saveClarificationSnapshotForProject,
   type ClientClarificationReply,
+  type ClientFeedbackEntry,
   type ScopeDiffEntry,
 } from "../utils/clarificationLink.js";
 import type { EditableBriefState } from "../utils/formatCopy.js";
 
 interface ScopeDiffPanelProps {
   projectId: string;
+  originalMessage?: string;
   brief: EditableBriefState;
   scopeDiffs: ScopeDiffEntry[];
+  clientFeedbacks?: ClientFeedbackEntry[];
   onImportReply: (
     rawOrReply: string | ClientClarificationReply
   ) => { ok: boolean; error?: string };
@@ -28,8 +31,10 @@ interface ScopeDiffPanelProps {
 
 export function ScopeDiffPanel({
   projectId,
+  originalMessage,
   brief,
   scopeDiffs,
+  clientFeedbacks = [],
   onImportReply,
 }: ScopeDiffPanelProps) {
   const [linkCopied, setLinkCopied] = useState(false);
@@ -39,12 +44,12 @@ export function ScopeDiffPanel({
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    saveClarificationSnapshotForProject(projectId, brief);
-  }, [projectId, brief]);
+    saveClarificationSnapshotForProject(projectId, brief, originalMessage);
+  }, [projectId, brief, originalMessage]);
 
-  // Short same-browser route (/clarify/<id>) + compact portable share link (?s=...)
+  // Completely separate client-only route (/client-answer/<id>) + compact portable share link (?s=...)
   const shortClientFormPath = useMemo(
-    () => `/clarify/${encodeURIComponent(projectId)}`,
+    () => `/client-answer/${encodeURIComponent(projectId)}`,
     [projectId]
   );
 
@@ -319,6 +324,20 @@ export function ScopeDiffPanel({
             {latestDiff.extraNotes && (
               <p className="mt-1.5 text-[12px] text-[#5E554A]">
                 Client note: {latestDiff.extraNotes}
+              </p>
+            )}
+          </div>
+        )}
+
+        {clientFeedbacks.length > 0 && (
+          <div className="rounded-[12px] border border-[#1D4ED8]/20 bg-[#EFF6FF]/60 p-3.5">
+            <p className="font-mono text-[11px] font-medium uppercase text-[#1D4ED8]">
+              Client Feedback ({clientFeedbacks[clientFeedbacks.length - 1]!.rating}/5 ·{" "}
+              {clientFeedbacks[clientFeedbacks.length - 1]!.label})
+            </p>
+            {clientFeedbacks[clientFeedbacks.length - 1]!.comment && (
+              <p className="mt-1 text-[12px] text-[#1F1B16]">
+                “{clientFeedbacks[clientFeedbacks.length - 1]!.comment}”
               </p>
             )}
           </div>

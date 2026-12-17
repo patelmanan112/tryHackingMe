@@ -42,18 +42,46 @@ function AnimatedRoutes() {
   );
 }
 
+function AppShell() {
+  const location = useLocation();
+  const isClientOnlyRoute =
+    location.pathname.startsWith("/client-answer") ||
+    location.pathname.startsWith("/clarify");
+
+  // Isolated client route: client ONLY sees the answer & feedback portal without internal app chrome or navigation
+  if (isClientOnlyRoute) {
+    return (
+      <div className="min-h-screen bg-[#F7F4EE]">
+        <main className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
+          <Routes location={location}>
+            <Route path="/client-answer" element={<ClarifyPage />} />
+            <Route path="/client-answer/:projectId" element={<ClarifyPage />} />
+            <Route path="/clarify" element={<ClarifyPage />} />
+            <Route path="/clarify/:projectId" element={<ClarifyPage />} />
+            <Route path="*" element={<ClarifyPage />} />
+          </Routes>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <BriefSessionProvider>
+      <div className="min-h-screen">
+        <AppHeader />
+        <main className="mx-auto max-w-[1440px] px-6 py-8 sm:px-8">
+          <AnimatedRoutes />
+        </main>
+      </div>
+    </BriefSessionProvider>
+  );
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <BriefSessionProvider>
-          <div className="min-h-screen">
-            <AppHeader />
-            <main className="mx-auto max-w-[1440px] px-6 py-8 sm:px-8">
-              <AnimatedRoutes />
-            </main>
-          </div>
-        </BriefSessionProvider>
+        <AppShell />
       </BrowserRouter>
     </MotionConfig>
   );

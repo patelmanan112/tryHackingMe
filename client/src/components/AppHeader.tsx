@@ -103,11 +103,11 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={loginDemoUser}
-                title="Instant one-click Demo Reviewer login with preloaded sample project"
+                title="Instant one-click Demo Account with preloaded sample project"
                 className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#1D4ED8]/30 bg-[#EFF6FF] px-2.5 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
               >
                 <Sparkles size={13} aria-hidden="true" />
-                <span>Demo user</span>
+                <span>Demo account</span>
               </button>
               <Link
                 to="/login"
@@ -138,7 +138,7 @@ export function AppHeader() {
             <span>
               <strong>Not logged in:</strong> project data will{" "}
               <strong>not</strong> be stored and clears on reload. Log in,
-              register, or click <strong>Demo user</strong> above to save briefs
+              register, or click <strong>Demo account</strong> above to save briefs
               under a unique User ID.
             </span>
           </div>

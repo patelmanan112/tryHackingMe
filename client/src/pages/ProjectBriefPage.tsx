@@ -149,8 +149,10 @@ export function ProjectBriefPage() {
 
           <ScopeDiffPanel
             projectId={entry.id}
+            originalMessage={submittedText}
             brief={brief}
             scopeDiffs={entry.scopeDiffs ?? []}
+            clientFeedbacks={entry.clientFeedbacks ?? []}
             onImportReply={(rawOrReply) =>
               importClarificationReply(entry.id, rawOrReply)
             }

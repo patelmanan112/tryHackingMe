@@ -554,7 +554,9 @@ export function BriefEditor({
 
             {brief.questions.length === 0 ? (
               <p className="rounded-[8px] border border-dashed border-[#1F1B16]/15 p-4 text-center text-[13px] text-[#7B7266]">
-                No clarifying questions generated.
+                {(brief.answeredQuestions?.length ?? 0) > 0
+                  ? "All blocking questions have been answered by the client below."
+                  : "No clarifying questions generated."}
               </p>
             ) : (
               <ol className="space-y-2">
@@ -706,6 +708,51 @@ export function BriefEditor({
                   ? "Show top 3 questions only"
                   : `Show ${hiddenCount} more question${hiddenCount === 1 ? "" : "s"}`}
               </button>
+            )}
+
+            {(brief.answeredQuestions?.length ?? 0) > 0 && (
+              <div className="space-y-2.5 rounded-[12px] border border-[#166534]/20 bg-[#F0FDF4]/60 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[13px] font-medium text-[#166534]">
+                    Client answers &amp; message ({brief.answeredQuestions!.length})
+                  </h3>
+                  <span className="font-mono text-[11px] text-[#166534]">
+                    Added from client reply
+                  </span>
+                </div>
+                <ul className="space-y-2">
+                  {brief.answeredQuestions!.map((ans) => (
+                    <li
+                      key={ans.id}
+                      className="rounded-[10px] border border-[#166534]/15 bg-white p-3 text-[13px]"
+                    >
+                      <p className="text-[12px] font-medium text-[#5E554A]">
+                        Q: {ans.question}
+                      </p>
+                      <p className="mt-1 font-medium text-[#1F1B16]">
+                        Client answer: {ans.answer}
+                      </p>
+                      {ans.clientMessage && (
+                        <p className="mt-1 rounded-[6px] bg-[#F7F4EE] px-2.5 py-1.5 text-[12px] text-[#5E554A]">
+                          Client message: {ans.clientMessage}
+                        </p>
+                      )}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#7B7266]">
+                        {ans.clientName && <span>From: {ans.clientName}</span>}
+                        {ans.findingId && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectFinding(ans.findingId!)}
+                            className="keycap font-mono font-medium text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                          >
+                            Trace {ans.findingId.toUpperCase()}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {/* Collapsible Upcoming / Next-Call Questions */}
