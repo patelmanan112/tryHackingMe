@@ -25,6 +25,16 @@ export interface ExclusionItem {
   origin: "user";
 }
 
+export interface AnsweredQuestionRecord {
+  id: string;
+  question: string;
+  answer: string;
+  clientName?: string;
+  clientMessage?: string;
+  answeredAt: string;
+  findingId?: string;
+}
+
 export interface EditableBriefState {
   projectTitle: string;
   titleEditedByUser: boolean;
@@ -34,6 +44,7 @@ export interface EditableBriefState {
   findings: Finding[];
   checklist: ChecklistItem[];
   questions: RankedQuestion[];
+  answeredQuestions?: AnsweredQuestionRecord[];
   upcomingQuestions: UpcomingQuestion[];
   manualVerifications: ManualVerificationItem[];
   contradictions: ContradictionFlag[];
@@ -211,6 +222,18 @@ export function formatBriefAsMarkdown(
       lines.push(
         `- **[${c.severity.toUpperCase()}] ${c.title}** (${c.category}): ${c.explanation} *(Quotes: ${qStr})* — *Mitigation: ${c.recommendation}*`
       );
+    }
+  }
+
+  if ((brief.answeredQuestions?.length ?? 0) > 0) {
+    lines.push("", "## Client Answers & Message");
+    for (const ans of brief.answeredQuestions!) {
+      const who = ans.clientName ? ` (${ans.clientName})` : "";
+      lines.push(`- **Q:** ${ans.question}`);
+      lines.push(`  - **Client Answer${who}:** ${ans.answer}`);
+      if (ans.clientMessage) {
+        lines.push(`  - **Client Message:** ${ans.clientMessage}`);
+      }
     }
   }
 

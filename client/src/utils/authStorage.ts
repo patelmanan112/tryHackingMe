@@ -90,10 +90,45 @@ function toPublicAccount(rec: StoredAccountRecord): UserAccount {
   };
 }
 
+function migrateLegacyDemoStorage(storage: StorageLike | null): void {
+  if (!storage) return;
+  const legacyId = "usr_demo_reviewer";
+  const accounts = readAccounts(storage);
+  const hasLegacyAccount = accounts.some((a) => a.id === legacyId);
+  if (hasLegacyAccount) {
+    const cleaned = accounts.filter((a) => a.id !== legacyId);
+    if (!cleaned.some((a) => a.id === DEMO_USER_ID)) {
+      cleaned.push({
+        id: DEMO_USER_ID,
+        name: "Demo Account",
+        email: "demo@briefready.app",
+        createdAt: "2026-12-17T00:00:00.000Z",
+        salt: "demo_salt",
+        passwordHash: "demo_only",
+      });
+    }
+    writeAccounts(storage, cleaned);
+  }
+
+  const activeId = storage.getItem(CURRENT_USER_ID_KEY)?.trim();
+  if (activeId === legacyId) {
+    storage.setItem(CURRENT_USER_ID_KEY, DEMO_USER_ID);
+  }
+
+  const legacyProjects = storage.getItem(`${USER_PROJECTS_PREFIX}${legacyId}`);
+  if (legacyProjects) {
+    if (!storage.getItem(`${USER_PROJECTS_PREFIX}${DEMO_USER_ID}`)) {
+      storage.setItem(`${USER_PROJECTS_PREFIX}${DEMO_USER_ID}`, legacyProjects);
+    }
+    storage.removeItem(`${USER_PROJECTS_PREFIX}${legacyId}`);
+  }
+}
+
 export function getActiveUserAccount(
   storage: StorageLike | null = getDefaultStorage()
 ): UserAccount | null {
   if (!storage) return null;
+  migrateLegacyDemoStorage(storage);
   const activeId = storage.getItem(CURRENT_USER_ID_KEY)?.trim();
   if (!activeId) return null;
   const found = readAccounts(storage).find((a) => a.id === activeId);
@@ -218,31 +253,31 @@ export function saveUserProjects(
   }
 }
 
-export const DEMO_USER_ID = "usr_demo_reviewer";
+export const DEMO_USER_ID = "usr_demo";
 
 export function loginDemoAccount(
   storage: StorageLike | null = getDefaultStorage()
 ): UserAccount {
   const demoPublic: UserAccount = {
     id: DEMO_USER_ID,
-    name: "Hackathon Judge (Demo)",
-    email: "judge@briefready.demo",
+    name: "Demo Account",
+    email: "demo@briefready.app",
     createdAt: "2026-12-17T00:00:00.000Z",
   };
 
   if (!storage) return demoPublic;
 
-  const accounts = readAccounts(storage);
-  if (!accounts.some((a) => a.id === DEMO_USER_ID)) {
-    writeAccounts(storage, [
-      ...accounts,
-      {
-        ...demoPublic,
-        salt: "demo_salt",
-        passwordHash: "demo_only",
-      },
-    ]);
-  }
+  migrateLegacyDemoStorage(storage);
+
+  const accounts = readAccounts(storage).filter((a) => a.id !== DEMO_USER_ID);
+  writeAccounts(storage, [
+    ...accounts,
+    {
+      ...demoPublic,
+      salt: "demo_salt",
+      passwordHash: "demo_only",
+    },
+  ]);
 
   storage.setItem(CURRENT_USER_ID_KEY, DEMO_USER_ID);
 

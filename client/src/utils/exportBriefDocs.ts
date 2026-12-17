@@ -103,6 +103,16 @@ export function buildShareableClientNotes(brief: EditableBriefState): string {
     }
   }
 
+  if ((brief.answeredQuestions?.length ?? 0) > 0) {
+    lines.push("", "5. CLIENT ANSWERS & MESSAGE RECEIVED");
+    for (const ans of brief.answeredQuestions!) {
+      lines.push(`- Q: ${ans.question} -> Answer: ${ans.answer}`);
+      if (ans.clientMessage) {
+        lines.push(`  Client message: ${ans.clientMessage}`);
+      }
+    }
+  }
+
   lines.push(
     "",
     "Please reply directly to any point above so we can finalize the milestone plan and launch schedule."

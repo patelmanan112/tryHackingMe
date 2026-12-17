@@ -108,6 +108,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
           answer: "Launch target is 2027-01-20.",
         },
       ],
+      extraNotes: "Assets and logo folder are ready to share today.",
     });
 
     const parsed = parseClarificationReplyInput(block);
@@ -125,6 +126,9 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(diff.resolvedFindings[0]?.newStatus).toBe("CONFIRMED");
     expect(diff.clearedQuestionCount).toBe(1);
     expect(nextBrief.questions).toHaveLength(0);
+    expect(nextBrief.answeredQuestions).toHaveLength(1);
+    expect(nextBrief.answeredQuestions?.[0]?.answer).toBe("Launch target is 2027-01-20.");
+    expect(nextBrief.answeredQuestions?.[0]?.clientMessage).toContain("Assets and logo");
     expect(nextBrief.checklist.length).toBeGreaterThan(brief.checklist.length);
     expect(replyMessageText).toContain("Launch target is 2027-01-20.");
   });

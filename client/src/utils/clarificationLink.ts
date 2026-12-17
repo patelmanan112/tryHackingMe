@@ -1,10 +1,23 @@
 import type { BlockerLevel, Finding, FindingStatus } from "../../../shared/schema.js";
-import type { EditableBriefState } from "./formatCopy.js";
+import type { AnsweredQuestionRecord, EditableBriefState } from "./formatCopy.js";
+
+export const CLARIFY_CHANNEL_NAME = "briefready_clarify";
+export const PENDING_REPLY_PREFIX = "briefready_pending_reply_";
+export const PENDING_FEEDBACK_PREFIX = "briefready_pending_feedback_";
+
+export interface ClientFeedbackEntry {
+  id: string;
+  rating: number;
+  label: string;
+  comment: string;
+  submittedAt: string;
+}
 
 export interface ClarificationSnapshot {
   v: 1;
   projectTitle: string;
   summary: string;
+  originalMessage?: string;
   confirmedPoints: Array<{ id: string; category: string; text: string }>;
   questions: Array<{
     id: string;
@@ -74,7 +87,8 @@ function base64UrlToBytes(token: string): Uint8Array {
 const CLARIFY_SNAPSHOT_PREFIX = "briefready_clarify_snap_";
 
 export function buildClarificationSnapshot(
-  brief: EditableBriefState
+  brief: EditableBriefState,
+  originalMessage?: string
 ): ClarificationSnapshot {
   const confirmedPoints = brief.findings
     .filter((f) => f.status === "CONFIRMED")
@@ -89,6 +103,7 @@ export function buildClarificationSnapshot(
     v: 1,
     projectTitle: brief.projectTitle,
     summary: brief.summary,
+    originalMessage: originalMessage?.trim() || undefined,
     confirmedPoints,
     questions: brief.questions.map((q) => ({
       id: q.id,
@@ -103,11 +118,12 @@ export function buildClarificationSnapshot(
 
 export function saveClarificationSnapshotForProject(
   projectId: string,
-  brief: EditableBriefState
+  brief: EditableBriefState,
+  originalMessage?: string
 ): void {
   if (!projectId || typeof window === "undefined") return;
   try {
-    const snap = buildClarificationSnapshot(brief);
+    const snap = buildClarificationSnapshot(brief, originalMessage);
     window.localStorage.setItem(
       `${CLARIFY_SNAPSHOT_PREFIX}${projectId}`,
       JSON.stringify(snap)
@@ -138,6 +154,10 @@ export function loadClarificationSnapshotForProject(
       v: 1,
       projectTitle: parsed.projectTitle,
       summary: typeof parsed.summary === "string" ? parsed.summary : "",
+      originalMessage:
+        typeof parsed.originalMessage === "string"
+          ? parsed.originalMessage
+          : undefined,
       confirmedPoints: Array.isArray(parsed.confirmedPoints)
         ? parsed.confirmedPoints
         : [],
@@ -542,11 +562,35 @@ export function applyClarificationReplyToBrief(params: {
 
   const afterClarityPct = computeClarityPct(nextFindings);
 
+  const newAnsweredRecords: AnsweredQuestionRecord[] = answeredItems.map((ans, idx) => ({
+    id: `ans_${Date.now()}_${idx + 1}`,
+    question: ans.question,
+    answer: ans.answer.trim(),
+    clientName: reply.clientName?.trim() || undefined,
+    clientMessage: idx === 0 ? reply.extraNotes?.trim() || undefined : undefined,
+    answeredAt: now,
+    findingId: ans.findingId,
+  }));
+
+  if (newAnsweredRecords.length === 0 && reply.extraNotes?.trim()) {
+    newAnsweredRecords.push({
+      id: `ans_${Date.now()}_note`,
+      question: "Client message / clarification",
+      answer: reply.extraNotes.trim(),
+      clientName: reply.clientName?.trim() || undefined,
+      answeredAt: now,
+    });
+  }
+
   const nextBrief: EditableBriefState = {
     ...prevBrief,
     findings: nextFindings,
     checklist: nextChecklist,
     questions: remainingQuestions,
+    answeredQuestions: [
+      ...(prevBrief.answeredQuestions ?? []),
+      ...newAnsweredRecords,
+    ],
   };
 
   const diff: ScopeDiffEntry = {

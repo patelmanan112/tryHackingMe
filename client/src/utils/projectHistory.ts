@@ -1,6 +1,6 @@
 import type { ProviderPublicInfo } from "../../../shared/providerInfo.js";
 import type { AnalyzedBrief, SourceType } from "../../../shared/schema.js";
-import type { ScopeDiffEntry } from "./clarificationLink.js";
+import type { ClientFeedbackEntry, ScopeDiffEntry } from "./clarificationLink.js";
 import type { EditableBriefState } from "./formatCopy.js";
 
 export interface ProjectMessage {
@@ -25,6 +25,7 @@ export interface ProjectHistoryEntry {
   brief: EditableBriefState;
   scopeDiffs?: ScopeDiffEntry[];
   appliedReplyIds?: string[];
+  clientFeedbacks?: ClientFeedbackEntry[];
 }
 
 export function composeProjectThreadText(
