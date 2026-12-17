@@ -213,6 +213,9 @@ export function ClarifyPage() {
     }
 
     setFeedbackSubmitted(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const handleCopy = async (text: string) => {
@@ -294,8 +297,94 @@ export function ClarifyPage() {
         </div>
       )}
 
-      {/* Brief Context */}
-      <div className="paper-panel rounded-[16px] p-6">
+      {feedbackSubmitted ? (
+        <section
+          role="status"
+          aria-live="polite"
+          className="paper-panel space-y-5 rounded-[18px] border-[#166534]/30 bg-[#FDFBF7] p-8 text-center"
+        >
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#166534]/25 bg-[#F0FDF4] text-[#166534]">
+            <CheckCircle2 size={28} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#166534]">
+              Submission Complete
+            </p>
+            <h1 className="mt-2 font-serif text-[32px] leading-tight text-[#1F1B16]">
+              Thank you! Everything has been submitted.
+            </h1>
+            <p className="mx-auto mt-2.5 max-w-lg text-[14px] leading-relaxed text-[#5E554A]">
+              Your scope answers{extraNotes.trim() ? ", client message," : ""} and{" "}
+              <strong className="font-medium text-[#1F1B16]">
+                {feedbackRating}/5
+              </strong>{" "}
+              feedback for{" "}
+              <strong className="font-medium text-[#1F1B16]">
+                {snapshot.projectTitle}
+              </strong>{" "}
+              have been delivered to your project lead. You can now safely close
+              this window.
+            </p>
+          </div>
+
+          <div className="mx-auto max-w-md rounded-[12px] border border-[#1F1B16]/10 bg-[#F7F4EE] px-4 py-3 text-left text-[13px]">
+            <p className="font-medium text-[#1F1B16]">Submitted summary</p>
+            <ul className="mt-1.5 space-y-1 text-[12px] text-[#5E554A]">
+              <li>
+                • Scope answers sent:{" "}
+                {
+                  snapshot.questions.filter(
+                    (q) => (answersById[q.id] ?? "").trim().length > 0
+                  ).length
+                }
+              </li>
+              {extraNotes.trim() && <li>• Client message attached</li>}
+              <li>• Feedback rating: {feedbackRating}/5</li>
+            </ul>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setFeedbackSubmitted(false)}
+              className="btn-secondary inline-flex h-9 items-center rounded-[8px] px-4 text-[12px] font-medium"
+            >
+              Update responses
+            </button>
+          </div>
+
+          {generatedReply && (
+            <details className="mx-auto max-w-md rounded-[10px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3.5 py-2.5 text-left text-[12px]">
+              <summary className="cursor-pointer font-medium text-[#5E554A] select-none">
+                Optional cross-device backup (only needed on separate computers)
+              </summary>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {returnUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(returnUrl)}
+                    className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+                  >
+                    <Link2 size={13} />
+                    <span>{copied ? "Copied!" : "Copy return link"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(generatedReply)}
+                  className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
+                >
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copied ? "Copied!" : "Copy backup token"}</span>
+                </button>
+              </div>
+            </details>
+          )}
+        </section>
+      ) : (
+        <>
+          {/* Brief Context */}
+          <div className="paper-panel rounded-[16px] p-6">
         <h1 className="font-serif text-[28px] leading-tight text-[#1F1B16]">
           {snapshot.projectTitle}
         </h1>
@@ -582,6 +671,8 @@ export function ClarifyPage() {
             </details>
           )}
         </section>
+      )}
+        </>
       )}
     </div>
   );
