@@ -9,6 +9,7 @@ import {
   encodeClarificationSnapshot,
   parseClarificationReplyFlexible,
   parseClarificationReplyInput,
+  resolveClarifySnapshotState,
 } from "../client/src/utils/clarificationLink.js";
 import {
   buildShareableClientNotes,
@@ -207,5 +208,43 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
       rating: 5,
     });
     expect(syncedCopy.popupTitle).toBe("Answers connected to BriefReady!");
+  });
+
+  it("shows invalid link error instead of sample snapshot when a token or projectId fails to load", () => {
+    const emptyStore = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+
+    // No projectId and no token -> sample preview allowed
+    expect(
+      resolveClarifySnapshotState({ projectId: "", token: "", storage: emptyStore }).kind
+    ).toBe("sample");
+
+    // Corrupted token -> MUST return invalid (never sample fallback)
+    const badToken = resolveClarifySnapshotState({
+      projectId: "",
+      token: "corrupted-invalid-token",
+      storage: emptyStore,
+    });
+    expect(badToken.kind).toBe("invalid");
+
+    // Unknown projectId without valid token -> MUST return invalid
+    const missingProject = resolveClarifySnapshotState({
+      projectId: "proj_does_not_exist",
+      token: "",
+      storage: emptyStore,
+    });
+    expect(missingProject.kind).toBe("invalid");
+
+    // Valid token with unknown projectId -> loads from token cleanly
+    const validToken = encodeClarificationSnapshot(sampleEditableBrief());
+    const fromToken = resolveClarifySnapshotState({
+      projectId: "proj_other_device",
+      token: validToken,
+      storage: emptyStore,
+    });
+    expect(fromToken.kind).toBe("loaded");
   });
 });

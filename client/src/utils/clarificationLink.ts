@@ -188,6 +188,40 @@ export function canSyncReplyInCurrentBrowser(
   return loadClarificationSnapshotForProject(projectId, storage) !== null;
 }
 
+export type ClarifySnapshotState =
+  | { kind: "loaded"; snapshot: ClarificationSnapshot }
+  | { kind: "sample" }
+  | { kind: "invalid" };
+
+export function resolveClarifySnapshotState(params: {
+  projectId: string;
+  token: string;
+  storage?: StorageLikeMinimal | null;
+}): ClarifySnapshotState {
+  const cleanPid = params.projectId.trim();
+  const cleanToken = params.token.trim();
+
+  if (cleanPid) {
+    const fromStorage = loadClarificationSnapshotForProject(cleanPid, params.storage);
+    if (fromStorage) {
+      return { kind: "loaded", snapshot: fromStorage };
+    }
+  }
+
+  if (cleanToken) {
+    const fromToken = decodeClarificationSnapshot(cleanToken);
+    if (fromToken) {
+      return { kind: "loaded", snapshot: fromToken };
+    }
+  }
+
+  if (cleanPid || cleanToken) {
+    return { kind: "invalid" };
+  }
+
+  return { kind: "sample" };
+}
+
 export function buildClarifyStatusMessages(params: {
   syncedConnected: boolean;
   projectTitle: string;

@@ -17,10 +17,9 @@ import {
   PENDING_REPLY_PREFIX,
   buildClarifyStatusMessages,
   canSyncReplyInCurrentBrowser,
-  decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationReplyToken,
-  loadClarificationSnapshotForProject,
+  resolveClarifySnapshotState,
   type ClarificationSnapshot,
   type ClientClarificationReply,
   type ClientFeedbackEntry,
@@ -82,15 +81,14 @@ export function ClarifyPage() {
     [projectId]
   );
 
-  const decoded = useMemo(() => {
-    const fromStorage = projectId
-      ? loadClarificationSnapshotForProject(projectId)
-      : null;
-    if (fromStorage) return fromStorage;
-    return decodeClarificationSnapshot(token);
-  }, [projectId, token]);
-  const snapshot = decoded ?? SAMPLE_SNAPSHOT;
-  const isDemoMode = !decoded;
+  const linkState = useMemo(
+    () => resolveClarifySnapshotState({ projectId, token }),
+    [projectId, token]
+  );
+  const isInvalidLink = linkState.kind === "invalid";
+  const isDemoMode = linkState.kind === "sample";
+  const snapshot =
+    linkState.kind === "loaded" ? linkState.snapshot : SAMPLE_SNAPSHOT;
 
   const [clientName, setClientName] = useState("");
   const [answersById, setAnswersById] = useState<Record<string, string>>({});
@@ -264,9 +262,29 @@ export function ClarifyPage() {
           </div>
         </div>
         <span className="rounded-full border border-[#1D4ED8]/20 bg-[#EFF6FF] px-3 py-1 font-mono text-[11px] font-medium text-[#1D4ED8]">
-          {isDemoMode ? "Client Answer Preview" : "Client Answer Access Only"}
+          {isInvalidLink
+            ? "Invalid Clarification Link"
+            : isDemoMode
+              ? "Client Answer Preview"
+              : "Client Answer Access Only"}
         </span>
       </header>
+
+      {isInvalidLink ? (
+        <section
+          role="alert"
+          className="paper-panel mx-auto max-w-lg rounded-[16px] border-[#B91C1C]/25 bg-[#FDFBF7] p-8 text-center"
+        >
+          <h1 className="font-serif text-[26px] leading-tight text-[#1F1B16]">
+            This link is invalid or incomplete
+          </h1>
+          <p className="mt-2.5 text-[14px] leading-relaxed text-[#5E554A]">
+            The project questions could not be loaded from this URL. Please ask
+            your project lead to copy and share the full clarification link again.
+          </p>
+        </section>
+      ) : (
+        <>
 
       {/* Modal Popup on Submit: "Answers connected to BriefReady!" */}
       {showSuccessPopup && (
@@ -723,6 +741,8 @@ export function ClarifyPage() {
             </div>
           )}
         </section>
+      )}
+        </>
       )}
         </>
       )}
