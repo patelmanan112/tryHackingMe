@@ -290,4 +290,107 @@ describe("Project History & Follow-Up Thread", () => {
     expect(updated.brief.sourceType).toBe("audio");
     expect(updated.messages).toHaveLength(2);
   });
+
+  it("preserves pendingAnswerReviews and past decisions across follow-up re-analyses even when finding IDs change, without auto-dropping unreviewed questions", () => {
+    const initial = createProjectHistoryEntry({
+      id: "proj_review_persist",
+      submittedText: "Build a website ASAP.",
+      rawMessageText: "Build a website ASAP.",
+      validated: makeAnalyzedBrief(),
+      nowIso: "2026-12-18T03:00:00.000Z",
+    });
+
+    initial.brief.pendingAnswerReviews = [
+      {
+        id: "rev_pending_1",
+        replyId: "rep_1",
+        questionId: "q1",
+        findingId: "f2",
+        findingCategory: "Timeline",
+        question: "What is the exact launch date?",
+        clientAnswer: "Mid-March ideally",
+        clientName: "Taylor",
+        respondedAt: "2026-12-18T03:05:00.000Z",
+        suggestedKind: "unsure",
+        status: "pending",
+      },
+      {
+        id: "rev_decided_1",
+        replyId: "rep_0",
+        questionId: "q_budget",
+        findingId: "f_old_budget",
+        findingCategory: "Budget",
+        question: "What is your target budget?",
+        clientAnswer: "No more than $5,000",
+        respondedAt: "2026-12-18T03:01:00.000Z",
+        suggestedKind: "confirmed",
+        status: "decided",
+        decision: "confirm",
+        decidedAt: "2026-12-18T03:02:00.000Z",
+      },
+    ];
+
+    // Re-analysis emits new finding ID f_timeline_new & f_budget_new
+    const reanalyzed = makeAnalyzedBrief({
+      findings: [
+        {
+          id: "f_web_new",
+          category: "Deliverable",
+          status: "CONFIRMED",
+          quotes: ["website"],
+          explanation: "Website confirmed.",
+          origin: "extracted",
+        },
+        {
+          id: "f_timeline_new",
+          category: "Timeline",
+          status: "UNCLEAR",
+          quotes: ["ASAP"],
+          explanation: "No exact date.",
+          question: "What is the exact launch date?",
+          origin: "extracted",
+        },
+      ],
+      questions: [
+        {
+          id: "q_new_1",
+          rank: 1,
+          question: "What is the exact launch date?",
+          blockerLevel: "critical",
+          rationale: "Blocks schedule.",
+          findingId: "f_timeline_new",
+          origin: "extracted",
+        },
+      ],
+    });
+
+    const updated = appendFollowUpToEntry({
+      entry: initial,
+      newMessageText: "Also make the header sticky.",
+      newMessageSourceType: "text",
+      combinedSubmittedText:
+        "[Initial Request]\nBuild a website ASAP.\n\n[Follow-up #1]\nAlso make the header sticky.",
+      validated: reanalyzed,
+    });
+
+    expect(updated.brief.pendingAnswerReviews).toHaveLength(2);
+    const preservedPending = updated.brief.pendingAnswerReviews?.find(
+      (r) => r.id === "rev_pending_1"
+    );
+    expect(preservedPending?.status).toBe("pending");
+    expect(preservedPending?.question).toBe("What is the exact launch date?");
+    // Remapped to new finding ID by question text when f2 vanished
+    expect(preservedPending?.findingId).toBe("f_timeline_new");
+
+    const preservedDecided = updated.brief.pendingAnswerReviews?.find(
+      (r) => r.id === "rev_decided_1"
+    );
+    expect(preservedDecided?.status).toBe("decided");
+    expect(preservedDecided?.decision).toBe("confirm");
+
+    // Because "Mid-March ideally" has NOT been human-decided yet, the open question must NOT be dropped
+    expect(
+      updated.brief.questions.some((q) => q.question === "What is the exact launch date?")
+    ).toBe(true);
+  });
 });

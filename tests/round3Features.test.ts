@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
 import {
-  applyClarificationReplyToBrief,
+  applyClarificationDecisionToBrief,
   buildClarifyStatusMessages,
   canSyncReplyInCurrentBrowser,
+  classifyClarificationAnswer,
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
   encodeClarificationSnapshot,
   parseClarificationReplyFlexible,
   parseClarificationReplyInput,
+  queueClarificationReplyToBrief,
   resolveClarifySnapshotState,
 } from "../client/src/utils/clarificationLink.js";
 import {
@@ -96,10 +98,11 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(decoded?.questions[0]?.findingId).toBe("f2");
   });
 
-  it("imports structured client reply tokens and computes v1 -> v2 scope diff", () => {
+  it("queues structured client reply tokens as pending review without auto-applying, then computes v1 -> v2 scope diff upon human decision", () => {
     const brief = sampleEditableBrief();
     const block = encodeClarificationReplyBlock({
       v: 1,
+      replyId: "rep_structured_1",
       projectTitle: brief.projectTitle,
       respondedAt: "2026-12-17T10:00:00.000Z",
       clientName: "Sam Rider",
@@ -117,11 +120,43 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     const parsed = parseClarificationReplyInput(block);
     expect(parsed).not.toBeNull();
 
-    const { nextBrief, diff, replyMessageText } = applyClarificationReplyToBrief({
-      prevBrief: brief,
+    // Importing must NOT mutate findings, checklist, exclusions, or open questions
+    const { nextBrief: queuedBrief, addedCount, replyMessageText } =
+      queueClarificationReplyToBrief({
+        prevBrief: brief,
+        reply: parsed!,
+      });
+
+    expect(addedCount).toBe(1);
+    expect(queuedBrief.findings).toEqual(brief.findings);
+    expect(queuedBrief.checklist).toEqual(brief.checklist);
+    expect(queuedBrief.exclusions).toEqual(brief.exclusions);
+    expect(queuedBrief.questions).toEqual(brief.questions);
+    expect(queuedBrief.answeredQuestions ?? []).toHaveLength(0);
+    expect(queuedBrief.pendingAnswerReviews).toHaveLength(1);
+    expect(queuedBrief.pendingAnswerReviews?.[0]?.clientName).toBe("Sam Rider");
+    expect(queuedBrief.pendingAnswerReviews?.[0]?.suggestedKind).toBe("confirmed");
+    expect(replyMessageText).toContain("Launch target is 2027-01-20.");
+
+    // Importing the exact same reply twice must NOT create duplicate pending items
+    const duplicateImport = queueClarificationReplyToBrief({
+      prevBrief: queuedBrief,
       reply: parsed!,
     });
+    expect(duplicateImport.addedCount).toBe(0);
+    expect(duplicateImport.nextBrief.pendingAnswerReviews).toHaveLength(1);
 
+    // Human reviews and confirms
+    const reviewId = queuedBrief.pendingAnswerReviews![0]!.id;
+    const { nextBrief, diff } = applyClarificationDecisionToBrief({
+      prevBrief: queuedBrief,
+      reviewItemId: reviewId,
+      decision: "confirm",
+      nowIso: "2026-12-17T10:05:00.000Z",
+    });
+
+    expect(diff.decision).toBe("confirm");
+    expect(diff.appliedAt).toBe("2026-12-17T10:05:00.000Z");
     expect(diff.beforeClarityPct).toBe(50);
     expect(diff.afterClarityPct).toBe(100);
     expect(diff.resolvedFindings).toHaveLength(1);
@@ -133,7 +168,6 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(nextBrief.answeredQuestions?.[0]?.answer).toBe("Launch target is 2027-01-20.");
     expect(nextBrief.answeredQuestions?.[0]?.clientMessage).toContain("Assets and logo");
     expect(nextBrief.checklist.length).toBeGreaterThan(brief.checklist.length);
-    expect(replyMessageText).toContain("Launch target is 2027-01-20.");
   });
 
   it("generates shareable client notes, a valid Word .docx blob, and a valid .pdf blob", async () => {
@@ -267,7 +301,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     });
     const prevBrief = briefStateFromAnalysis(initial);
 
-    const { replyMessageText } = applyClarificationReplyToBrief({
+    const { replyMessageText } = queueClarificationReplyToBrief({
       prevBrief,
       reply: {
         v: 1,
@@ -301,7 +335,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(confirmedQuotes.some((q) => q.includes("analytics"))).toBe(false);
   });
 
-  it("Bug 2: keeps uncertain/non-committal answers UNCLEAR with questions open and puts clear refusals in exclusions", () => {
+  it("Bug 2 & human review: queuing never auto-confirms or excludes, and Confirm / Exclude / Keep open produce exact states including edited wording", () => {
     const baseBrief: EditableBriefState = {
       ...sampleEditableBrief(),
       findings: [
@@ -335,20 +369,12 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
         },
         {
           id: "f6",
-          category: "Content Ownership",
-          status: "MISSING",
-          quotes: [],
-          explanation: "Content owner pending.",
-          question: "Who supplies photos and copy?",
-          origin: "extracted",
-        },
-        {
-          id: "f7",
-          category: "Feature",
+          category: "Catalog & Order Rules",
           status: "UNCLEAR",
-          quotes: ["later"],
-          explanation: "Deferred feature.",
-          question: "Should gallery filters ship in v1?",
+          quotes: ["online store"],
+          explanation: "SKU count and checkout scope unclear.",
+          question:
+            "For the online store, roughly how many SKUs/products will launch initially, and do you need shipping rates, tax calculation, or inventory tracking?",
           origin: "extracted",
         },
       ],
@@ -392,60 +418,179 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
         {
           id: "q5",
           rank: 5,
-          question: "Who supplies photos and copy?",
-          blockerLevel: "medium",
-          rationale: "Assets",
+          question:
+            "For the online store, roughly how many SKUs/products will launch initially, and do you need shipping rates, tax calculation, or inventory tracking?",
+          blockerLevel: "high",
+          rationale: "Checkout rules",
           findingId: "f6",
-          origin: "extracted",
-        },
-        {
-          id: "q6",
-          rank: 6,
-          question: "Should gallery filters ship in v1?",
-          blockerLevel: "low",
-          rationale: "Phasing",
-          findingId: "f7",
           origin: "extracted",
         },
       ],
     };
 
-    const { nextBrief, diff } = applyClarificationReplyToBrief({
+    const { nextBrief: queued } = queueClarificationReplyToBrief({
       prevBrief: baseBrief,
       reply: {
         v: 1,
+        replyId: "rep_four_examples",
         projectTitle: baseBrief.projectTitle,
         respondedAt: "2026-12-17T11:00:00.000Z",
         answers: [
-          { questionId: "q1", findingId: "f2", question: "Date?", answer: "not decided" },
-          { questionId: "q2", findingId: "f3", question: "Blog?", answer: "No" },
-          { questionId: "q3", findingId: "f4", question: "Stripe?", answer: "not needed" },
-          { questionId: "q4", findingId: "f5", question: "Budget?", answer: "not sure" },
-          { questionId: "q5", findingId: "f6", question: "Copy?", answer: "ok" },
-          { questionId: "q6", findingId: "f7", question: "Filters?", answer: "later" },
+          {
+            questionId: "q3",
+            findingId: "f4",
+            question: "Is Stripe checkout needed for v1?",
+            answer: "We don't want online payments",
+          },
+          {
+            questionId: "q4",
+            findingId: "f5",
+            question: "What is your target budget?",
+            answer: "I need to ask my partner first",
+          },
+          {
+            questionId: "q2",
+            findingId: "f3",
+            question: "Should we include a blog in v1?",
+            answer: "Yes",
+          },
+          {
+            questionId: "q5",
+            findingId: "f6",
+            question:
+              "For the online store, roughly how many SKUs/products will launch initially, and do you need shipping rates, tax calculation, or inventory tracking?",
+            answer: "No, only digital downloads",
+          },
         ],
       },
     });
 
-    // None of "No", "not needed", "not sure", "not decided", "later", or ambiguous "ok" may become CONFIRMED
-    const newlyConfirmed = nextBrief.findings.filter(
-      (f) => f.id !== "f1" && f.status === "CONFIRMED"
-    );
-    expect(newlyConfirmed).toHaveLength(0);
-    // Only pre-existing c1 checklist item may remain
-    expect(nextBrief.checklist).toHaveLength(1);
-    expect(diff.addedChecklistTitles).toHaveLength(0);
+    // 1. Nothing changed before human review
+    expect(queued.findings).toEqual(baseBrief.findings);
+    expect(queued.checklist).toHaveLength(1);
+    expect(queued.exclusions).toHaveLength(0);
+    expect(queued.questions).toHaveLength(5);
+    expect(queued.pendingAnswerReviews).toHaveLength(4);
 
-    // Clear refusals ("No", "not needed") go into exclusions
-    expect(nextBrief.exclusions.length).toBeGreaterThanOrEqual(2);
+    // 2. Human clicks "Exclude" on "We don't want online payments"
+    const p1 = queued.pendingAnswerReviews![0]!;
+    const afterExclude = applyClarificationDecisionToBrief({
+      prevBrief: queued,
+      reviewItemId: p1.id,
+      decision: "exclude",
+      nowIso: "2026-12-17T11:01:00.000Z",
+    });
+    expect(afterExclude.nextBrief.findings.find((f) => f.id === "f4")?.status).not.toBe("CONFIRMED");
+    expect(afterExclude.nextBrief.checklist).toHaveLength(1);
+    expect(
+      afterExclude.nextBrief.exclusions.some((ex) =>
+        ex.rationale.includes("We don't want online payments")
+      )
+    ).toBe(true);
+    expect(afterExclude.nextBrief.questions.some((q) => q.id === "q3")).toBe(false);
 
-    // Uncertain/ambiguous answers ("not decided", "not sure", "ok", "later") keep finding UNCLEAR & question open
-    for (const id of ["f2", "f5", "f6", "f7"]) {
-      expect(nextBrief.findings.find((f) => f.id === id)?.status).toBe("UNCLEAR");
-    }
-    expect(nextBrief.questions.map((q) => q.id)).toEqual(
-      expect.arrayContaining(["q1", "q4", "q5", "q6"])
+    // 3. Human clicks "Keep open" on "I need to ask my partner first"
+    const p2 = queued.pendingAnswerReviews![1]!;
+    const afterKeepOpen = applyClarificationDecisionToBrief({
+      prevBrief: afterExclude.nextBrief,
+      reviewItemId: p2.id,
+      decision: "keep_open",
+      nowIso: "2026-12-17T11:02:00.000Z",
+    });
+    const budgetFinding = afterKeepOpen.nextBrief.findings.find((f) => f.id === "f5");
+    expect(budgetFinding?.status).toBe("UNCLEAR");
+    expect(budgetFinding?.quotes).toContain("I need to ask my partner first");
+    expect(budgetFinding?.explanation).toContain("I need to ask my partner first");
+    expect(afterKeepOpen.nextBrief.questions.some((q) => q.id === "q4")).toBe(true);
+
+    // 4. Human edits wording and clicks "Confirm" on "No, only digital downloads"
+    const p4 = queued.pendingAnswerReviews![3]!;
+    const afterConfirmEdited = applyClarificationDecisionToBrief({
+      prevBrief: afterKeepOpen.nextBrief,
+      reviewItemId: p4.id,
+      decision: "confirm",
+      confirmedWording: "Digital downloads only (no physical shipping or tax)",
+      nowIso: "2026-12-17T11:03:00.000Z",
+    });
+    const catalogFinding = afterConfirmEdited.nextBrief.findings.find((f) => f.id === "f6");
+    expect(catalogFinding?.status).toBe("CONFIRMED");
+    expect(catalogFinding?.quotes).toContain("No, only digital downloads");
+    expect(
+      afterConfirmEdited.nextBrief.checklist.some(
+        (c) =>
+          c.title ===
+          "Confirm & implement Catalog & Order Rules: Digital downloads only (no physical shipping or tax)"
+      )
+    ).toBe(true);
+    expect(afterConfirmEdited.diff.decision).toBe("confirm");
+  });
+
+  it("classifies misclassified sentences accurately and returns 'unsure' when ambiguous", () => {
+    expect(classifyClarificationAnswer("We don't want online payments")).toBe("refusal");
+    expect(classifyClarificationAnswer("I need to ask my partner first")).toBe("unsure");
+    expect(classifyClarificationAnswer("Yes")).toBe("unsure");
+    expect(classifyClarificationAnswer("No, only digital downloads")).toBe("unsure");
+    expect(classifyClarificationAnswer("We won't be doing that")).toBe("refusal");
+    expect(classifyClarificationAnswer("Not really needed")).toBe("refusal");
+    expect(classifyClarificationAnswer("We have not thought about it")).toBe("unsure");
+    expect(classifyClarificationAnswer("No preference, you decide")).toBe("unsure");
+    expect(classifyClarificationAnswer("No more than 50 products")).toBe("confirmed");
+  });
+
+  it("creates Client Clarification finding when confirming an answer with no related finding and excludes pending items from exports", async () => {
+    const base = sampleEditableBrief();
+    const { nextBrief: queued } = queueClarificationReplyToBrief({
+      prevBrief: base,
+      reply: {
+        v: 1,
+        replyId: "rep_unmapped",
+        projectTitle: base.projectTitle,
+        respondedAt: "2026-12-18T02:00:00.000Z",
+        answers: [
+          {
+            questionId: "q_custom",
+            question: "Should admin notifications go to Slack?",
+            answer: "Yes, send new booking alerts to #dispatch on Slack.",
+          },
+        ],
+      },
+    });
+
+    // Exports must NOT contain unreviewed pending answer text and MUST note awaiting review
+    const { formatBriefAsMarkdown } = await import("../client/src/utils/formatCopy.js");
+    const meta = { provider: getProviderPublicInfo("mock") };
+    const pendingMd = formatBriefAsMarkdown(queued, meta);
+    expect(pendingMd).not.toContain("#dispatch");
+    expect(pendingMd).toContain("1 client answer awaiting review");
+
+    const pendingNotes = buildShareableClientNotes(queued);
+    expect(pendingNotes).not.toContain("#dispatch");
+    expect(pendingNotes).toContain("1 client answer awaiting review");
+
+    const pendingDocx = await createConfirmedBriefDocxBlob(queued, meta);
+    expect(pendingDocx.size).toBeGreaterThan(1000);
+    const pendingPdf = await createConfirmedBriefPdfBlob(queued, meta);
+    const pdfText = await pendingPdf.text();
+    expect(pdfText).not.toContain("#dispatch");
+
+    // Confirming the unmapped pending answer creates the "Client Clarification" CONFIRMED finding
+    const reviewId = queued.pendingAnswerReviews![0]!.id;
+    const { nextBrief: confirmed } = applyClarificationDecisionToBrief({
+      prevBrief: queued,
+      reviewItemId: reviewId,
+      decision: "confirm",
+    });
+    const addedFinding = confirmed.findings.find(
+      (f) => f.category === "Client Clarification" && f.status === "CONFIRMED"
     );
+    expect(addedFinding?.quotes).toContain(
+      "Yes, send new booking alerts to #dispatch on Slack."
+    );
+    expect(
+      confirmed.checklist.some((c) =>
+        c.title.startsWith("Clarified requirement: Yes, send new booking alerts")
+      )
+    ).toBe(true);
   });
 
   it("truncates long clarified checklist items at word boundaries and clears resolved UNCLEAR manual verification", () => {
@@ -483,10 +628,11 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
 
     const longAnswer =
       "Use clean minimal branding, typography, layout rules, and register the domain with us on Cloudflare DNS once approved by legal";
-    const { nextBrief } = applyClarificationReplyToBrief({
+    const { nextBrief: queued } = queueClarificationReplyToBrief({
       prevBrief: baseBrief,
       reply: {
         v: 1,
+        replyId: "rep_trunc",
         projectTitle: baseBrief.projectTitle,
         respondedAt: "2026-12-18T04:00:00.000Z",
         answers: [
@@ -498,6 +644,11 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
           },
         ],
       },
+    });
+    const { nextBrief } = applyClarificationDecisionToBrief({
+      prevBrief: queued,
+      reviewItemId: queued.pendingAnswerReviews![0]!.id,
+      decision: "confirm",
     });
 
     const addedItem = nextBrief.checklist.find((item) => item.id !== "c1");

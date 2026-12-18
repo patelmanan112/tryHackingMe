@@ -49,6 +49,9 @@ export interface ClientClarificationReply {
 export interface ScopeDiffEntry {
   id: string;
   appliedAt: string;
+  decision?: AnswerReviewDecision;
+  question?: string;
+  clientAnswer?: string;
   clientName?: string;
   beforeClarityPct: number;
   afterClarityPct: number;
@@ -62,6 +65,26 @@ export interface ScopeDiffEntry {
   addedChecklistTitles: string[];
   clearedQuestionCount: number;
   extraNotes?: string;
+}
+
+export type AnswerReviewDecision = "confirm" | "exclude" | "keep_open";
+
+export interface PendingAnswerReviewItem {
+  id: string;
+  replyId: string;
+  questionId: string;
+  findingId?: string;
+  findingCategory?: string;
+  question: string;
+  clientAnswer: string;
+  clientName?: string;
+  clientMessage?: string;
+  respondedAt: string;
+  suggestedKind: ClarificationAnswerKind;
+  status: "pending" | "decided";
+  decision?: AnswerReviewDecision;
+  confirmedWording?: string;
+  decidedAt?: string;
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -289,13 +312,13 @@ export function buildClarifyStatusMessages(params: {
     return {
       popupTitle: "Answers connected to BriefReady!",
       popupBody:
-        "Your answers and message have been synced directly to the open BriefReady workspace in this browser.",
-      inlineStatus: "Answers connected to BriefReady!",
+        "Your answers and message have been queued in the open BriefReady review panel in this browser (nothing is confirmed until your lead reviews them).",
+      inlineStatus: "Answers connected to BriefReady review queue!",
       feedbackNotice:
         "Thank you! Your feedback has been synced to the open BriefReady workspace.",
       thankYouEyebrow: "Submission Complete",
       thankYouHeadline: "Thank you! Everything has been submitted.",
-      thankYouBody: `Your scope answers${hasClientMessage ? ", client message," : ""} and ${rating}/5 feedback for ${projectTitle} have been synced to BriefReady in this browser. You can safely close this window.`,
+      thankYouBody: `Your scope answers${hasClientMessage ? ", client message," : ""} and ${rating}/5 feedback for ${projectTitle} have been sent to your project lead's review queue in this browser. You can safely close this window.`,
     };
   }
 
@@ -606,13 +629,19 @@ export function formatClientReplyAsMessageText(
   return lines.join("\n");
 }
 
-export type ClarificationAnswerKind = "confirmed" | "refusal" | "uncertain";
+export type ClarificationAnswerKind = "confirmed" | "refusal" | "unsure";
 
 const UNCERTAIN_ANSWER_REGEX =
-  /\b(?:not\s+sure|unsure|uncertain|not\s+decided(?:\s+yet)?|undecided|tbd|to\s+be\s+(?:confirmed|decided)|don'?t\s+know|no\s+idea|idk|maybe|perhaps|possibly|later|defer(?:red)?|phase\s*(?:2|two)|pending|need\s+to\s+check|will\s+(?:confirm|check|let\s+you\s+know)|haven'?t\s+decided|depends|whatever\s+works|up\s+to\s+you|not\s+yet)\b/i;
+  /\b(?:not\s+sure|unsure|uncertain|not\s+decided(?:\s+yet)?|undecided|tbd|to\s+be\s+(?:confirmed|decided)|don'?t\s+know|no\s+idea|idk|maybe|perhaps|possibly|later|defer(?:red)?|phase\s*(?:2|two)|pending|need\s+to\s+(?:check|ask)|ask\s+my\s+(?:partner|team|co-?founder|manager|client)|will\s+(?:confirm|check|ask|let\s+you\s+know)|haven'?t\s+(?:decided|thought)|have\s+not\s+thought|depends|whatever\s+works|up\s+to\s+you|you\s+decide|no\s+preference|not\s+yet)\b/i;
+
+const MIXED_NO_PIVOT_REGEX =
+  /^(?:no|nope)\s*[,;:]\s*(?:only|just|we\s+(?:only|just|want|need)|except|instead)\b/i;
+
+const QUANTITATIVE_BOUND_REGEX =
+  /^(?:no\s+more\s+than|no\s+less\s+than|no\s+fewer\s+than|no\s+later\s+than|not\s+more\s+than)\b/i;
 
 const CLEAR_REFUSAL_REGEX =
-  /^(?:no|nope|none|nah|never|not\s+needed|not\s+required|not\s+wanted|don'?t\s+need|do\s+not\s+need|won'?t\s+need|skip(?:\s+it|\s+this)?|exclude(?:\s+it|\s+this)?|leave\s+(?:it|this)\s+out|out\s+of\s+scope|not\s+in\s+v1|not\s+for\s+v1)(?:[.!,\s]|$)|\b(?:not\s+needed|not\s+required|no\s+thanks|out\s+of\s+scope|exclude\s+from\s+v1|skip\s+for\s+v1)\b/i;
+  /^(?:no|nope|none|nah|never|not\s+at\s+all)(?:[.!,\s]|$)|\b(?:don'?t\s+(?:want|need)|do\s+not\s+(?:want|need)|won'?t\s+(?:need|be\s+doing)|will\s+not\s+(?:need|be\s+doing)|not\s+(?:really\s+)?(?:needed|required|wanted)|no\s+thanks|out\s+of\s+scope|skip(?:\s+(?:it|this|for\s+v1))?|exclude(?:\s+(?:it|this|from\s+v1))?|leave\s+(?:it|this)\s+out|not\s+in\s+v1|not\s+for\s+v1)\b/i;
 
 const CONCRETE_DECISION_MARKER_REGEX =
   /\d|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|q[1-4]|usd|eur|gbp|inr|stripe|paypal|razorpay|shopify|wordpress|react|next\.?js|webflow|cloudflare|vercel|aws|google|microsoft|sso|oauth|hipaa|gdpr|csv|pdf|cms|email|slack|crm|gallery|booking|blog)\b/i;
@@ -670,20 +699,27 @@ const FILLER_OR_VAGUE_WORDS = new Set([
   "please",
 ]);
 
+/**
+ * Suggestion-only helper that guesses what a client answer looks like for visual button emphasis.
+ * Never auto-applies changes; a team member must explicitly click Confirm, Exclude, or Keep open.
+ */
 export function classifyClarificationAnswer(
   answer: string
 ): ClarificationAnswerKind {
-  const clean = answer.trim();
-  if (!clean) return "uncertain";
+  const clean = answer.trim().replace(/[’‘]/g, "'");
+  if (!clean) return "unsure";
 
-  if (UNCERTAIN_ANSWER_REGEX.test(clean)) {
-    return "uncertain";
+  if (MIXED_NO_PIVOT_REGEX.test(clean)) {
+    return "unsure";
   }
-  if (CLEAR_REFUSAL_REGEX.test(clean)) {
+  if (UNCERTAIN_ANSWER_REGEX.test(clean)) {
+    return "unsure";
+  }
+  if (!QUANTITATIVE_BOUND_REGEX.test(clean) && CLEAR_REFUSAL_REGEX.test(clean)) {
     return "refusal";
   }
   if (/\?\s*$/.test(clean)) {
-    return "uncertain";
+    return "unsure";
   }
   if (CONCRETE_DECISION_MARKER_REGEX.test(clean)) {
     return "confirmed";
@@ -696,8 +732,7 @@ export function classifyClarificationAnswer(
     return "confirmed";
   }
 
-  // Unsure how to classify -> keep UNCLEAR
-  return "uncertain";
+  return "unsure";
 }
 
 function truncateAtWordBoundary(value: string, maxLength = 96): string {
@@ -709,246 +744,357 @@ function truncateAtWordBoundary(value: string, maxLength = 96): string {
   return `${boundary.replace(/[,:;.-]+$/, "")}...`;
 }
 
-export function applyClarificationReplyToBrief(params: {
+function normalizeMatchText(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Stage 1 of two-step clarification import: queues client answers into `pendingAnswerReviews`
+ * without altering findings, checklist, exclusions, or open questions. Deduplicates repeat imports.
+ */
+export function queueClarificationReplyToBrief(params: {
   prevBrief: EditableBriefState;
   reply: ClientClarificationReply;
   nowIso?: string;
 }): {
   nextBrief: EditableBriefState;
-  diff: ScopeDiffEntry;
+  addedCount: number;
   replyMessageText: string;
 } {
   const { prevBrief, reply } = params;
-  const now = params.nowIso ?? new Date().toISOString();
-  const beforeClarityPct = computeClarityPct(prevBrief.findings);
+  const now = params.nowIso ?? reply.respondedAt ?? new Date().toISOString();
+  const replyId =
+    reply.replyId?.trim() || `${reply.respondedAt}_${reply.clientName?.trim() ?? ""}`;
 
-  const answeredItems = reply.answers.filter((a) => a.answer.trim().length > 0);
-  const answeredByFindingId = new Map<string, ClientClarificationAnswer>();
-  const resolvedQuestionIds = new Set<string>();
-  const uncertainQuestionIds = new Set<string>();
+  const existingReviews = prevBrief.pendingAnswerReviews ?? [];
+  const replyMessageText = formatClientReplyAsMessageText(reply);
 
-  for (const item of answeredItems) {
-    const kind = classifyClarificationAnswer(item.answer);
-    if (kind === "uncertain") {
-      uncertainQuestionIds.add(item.questionId);
-    } else {
-      resolvedQuestionIds.add(item.questionId);
-    }
-    if (item.findingId) {
-      answeredByFindingId.set(item.findingId, item);
-    }
+  // If the exact same replyId has already been queued/decided, skip duplicating
+  if (existingReviews.some((item) => item.replyId === replyId)) {
+    return {
+      nextBrief: prevBrief,
+      addedCount: 0,
+      replyMessageText,
+    };
   }
 
-  // Fallback matching by questionId if findingId wasn't preserved on the reply item
-  for (const q of prevBrief.questions) {
-    const touched =
-      resolvedQuestionIds.has(q.id) || uncertainQuestionIds.has(q.id);
-    if (touched && q.findingId && !answeredByFindingId.has(q.findingId)) {
-      const match = answeredItems.find((a) => a.questionId === q.id);
-      if (match) answeredByFindingId.set(q.findingId, match);
-    }
+  const rawItems: ClientClarificationAnswer[] = reply.answers.filter(
+    (a) => a.answer.trim().length > 0
+  );
+  if (rawItems.length === 0 && reply.extraNotes?.trim()) {
+    rawItems.push({
+      questionId: "note_1",
+      question: "Client message / clarification",
+      answer: reply.extraNotes.trim(),
+    });
+  }
+
+  const newPendingItems: PendingAnswerReviewItem[] = [];
+  for (let idx = 0; idx < rawItems.length; idx++) {
+    const ans = rawItems[idx]!;
+    const cleanAnswer = ans.answer.trim();
+    const normQ = normalizeMatchText(ans.question);
+    const normA = normalizeMatchText(cleanAnswer);
+
+    // Prevent duplicates if an already-pending card has the identical question & exact answer
+    const isAlreadyPending =
+      existingReviews.some(
+        (item) =>
+          item.status === "pending" &&
+          normalizeMatchText(item.question) === normQ &&
+          normalizeMatchText(item.clientAnswer) === normA
+      ) ||
+      newPendingItems.some(
+        (item) =>
+          normalizeMatchText(item.question) === normQ &&
+          normalizeMatchText(item.clientAnswer) === normA
+      );
+    if (isAlreadyPending) continue;
+
+    const matchedQuestion =
+      prevBrief.questions.find((q) => q.id === ans.questionId) ??
+      prevBrief.questions.find((q) => normalizeMatchText(q.question) === normQ);
+    const resolvedFindingId = ans.findingId ?? matchedQuestion?.findingId;
+    const matchedFinding = resolvedFindingId
+      ? prevBrief.findings.find((f) => f.id === resolvedFindingId)
+      : prevBrief.findings.find(
+          (f) => f.question && normalizeMatchText(f.question) === normQ
+        );
+
+    newPendingItems.push({
+      id: `rev_${Date.now()}_${existingReviews.length + newPendingItems.length + 1}_${idx}`,
+      replyId,
+      questionId: ans.questionId,
+      findingId: matchedFinding?.id ?? resolvedFindingId,
+      findingCategory: matchedFinding?.category,
+      question: ans.question,
+      clientAnswer: cleanAnswer,
+      clientName: reply.clientName?.trim() || undefined,
+      clientMessage: idx === 0 ? reply.extraNotes?.trim() || undefined : undefined,
+      respondedAt: reply.respondedAt || now,
+      suggestedKind: classifyClarificationAnswer(cleanAnswer),
+      status: "pending",
+    });
+  }
+
+  if (newPendingItems.length === 0) {
+    return {
+      nextBrief: prevBrief,
+      addedCount: 0,
+      replyMessageText,
+    };
+  }
+
+  return {
+    nextBrief: {
+      ...prevBrief,
+      pendingAnswerReviews: [...existingReviews, ...newPendingItems],
+    },
+    addedCount: newPendingItems.length,
+    replyMessageText,
+  };
+}
+
+/**
+ * Stage 2 of two-step clarification review: applies an explicit human decision
+ * ("confirm" | "exclude" | "keep_open") for one queued pending answer and records a ScopeDiffEntry.
+ */
+export function applyClarificationDecisionToBrief(params: {
+  prevBrief: EditableBriefState;
+  reviewItemId: string;
+  decision: AnswerReviewDecision;
+  confirmedWording?: string;
+  nowIso?: string;
+}): {
+  nextBrief: EditableBriefState;
+  diff: ScopeDiffEntry;
+  decisionItem: PendingAnswerReviewItem;
+} {
+  const { prevBrief, reviewItemId, decision, confirmedWording } = params;
+  const now = params.nowIso ?? new Date().toISOString();
+  const reviews = prevBrief.pendingAnswerReviews ?? [];
+  const targetReview = reviews.find((r) => r.id === reviewItemId);
+  if (!targetReview) {
+    throw new Error(`Pending answer review item "${reviewItemId}" not found.`);
+  }
+
+  const beforeClarityPct = computeClarityPct(prevBrief.findings);
+  const cleanClientAnswer = targetReview.clientAnswer.trim();
+  const effectiveConfirmedText = confirmedWording?.trim() || cleanClientAnswer;
+  const normQuestion = normalizeMatchText(targetReview.question);
+
+  // Locate related finding (by ID, matched question findingId, or question text)
+  const matchedQuestion =
+    prevBrief.questions.find((q) => q.id === targetReview.questionId) ??
+    prevBrief.questions.find((q) => normalizeMatchText(q.question) === normQuestion);
+  const lookupFindingId = targetReview.findingId ?? matchedQuestion?.findingId;
+
+  let targetFinding = lookupFindingId
+    ? prevBrief.findings.find((f) => f.id === lookupFindingId)
+    : undefined;
+  if (!targetFinding) {
+    targetFinding = prevBrief.findings.find(
+      (f) => f.question && normalizeMatchText(f.question) === normQuestion
+    );
+  }
+  if (!targetFinding && targetReview.findingCategory) {
+    const normCat = normalizeMatchText(targetReview.findingCategory);
+    targetFinding = prevBrief.findings.find(
+      (f) => normalizeMatchText(f.category) === normCat && f.status !== "CONFIRMED"
+    );
   }
 
   const resolvedFindings: ScopeDiffEntry["resolvedFindings"] = [];
   const addedChecklistTitles: string[] = [];
   const nextChecklist = [...prevBrief.checklist];
   const nextExclusions = [...prevBrief.exclusions];
+  let nextFindings = [...prevBrief.findings];
+  let resolvedFindingId = targetFinding?.id;
+  let resolvedCategory = targetFinding?.category ?? targetReview.findingCategory;
 
-  const nextFindings: Finding[] = prevBrief.findings.map((f) => {
-    const answerItem = answeredByFindingId.get(f.id);
-    if (!answerItem) return f;
+  if (decision === "confirm") {
+    const wordingNote =
+      confirmedWording?.trim() && confirmedWording.trim() !== cleanClientAnswer
+        ? ` Confirmed wording: "${effectiveConfirmedText}" (from client answer: "${cleanClientAnswer}").`
+        : ` Client clarified: "${cleanClientAnswer}".`;
 
-    const cleanAnswer = answerItem.answer.trim();
-    const kind = classifyClarificationAnswer(cleanAnswer);
-
-    if (kind === "refusal") {
-      const exclusionLabel = `${f.category}: ${cleanAnswer}`;
-      if (
-        !nextExclusions.some(
-          (ex) => ex.label.toLowerCase() === exclusionLabel.toLowerCase()
-        )
-      ) {
-        nextExclusions.push({
-          id: `ex_reply_${nextExclusions.length + 1}`,
-          label: exclusionLabel,
-          rationale: `Client declined or excluded via clarification reply ("${cleanAnswer}").`,
-          origin: "user",
-        });
-      }
-      if (f.status !== "UNCLEAR") {
+    if (targetFinding) {
+      if (targetFinding.status !== "CONFIRMED") {
         resolvedFindings.push({
-          findingId: f.id,
-          category: f.category,
-          previousStatus: f.status,
-          newStatus: "UNCLEAR",
-          answer: `${cleanAnswer} (excluded)`,
+          findingId: targetFinding.id,
+          category: targetFinding.category,
+          previousStatus: targetFinding.status,
+          newStatus: "CONFIRMED",
+          answer: effectiveConfirmedText,
         });
       }
-      return {
-        ...f,
-        status: "UNCLEAR",
-        quotes: f.quotes.length > 0 ? f.quotes : [cleanAnswer],
-        explanation: `${f.explanation} Client declined/excluded: "${cleanAnswer}".`,
-        question: undefined,
-        flaggedForReview: false,
-        reviewReason: "Client declined this item via clarification reply; added to exclusions.",
-        origin: "user",
-      };
-    }
-
-    if (kind === "uncertain") {
-      const qKeep =
-        f.question ??
-        prevBrief.questions.find((q) => q.findingId === f.id)?.question ??
-        answerItem.question;
-      return {
-        ...f,
-        status: "UNCLEAR",
-        quotes: f.quotes.length > 0 ? f.quotes : [cleanAnswer],
-        explanation: `${f.explanation} Client replied (still undecided): "${cleanAnswer}".`,
-        question: qKeep,
-        flaggedForReview: true,
-        reviewReason: "Client answer is uncertain or deferred; keep question open.",
-        origin: f.origin,
-      };
-    }
-
-    // Concrete confirmation
-    if (f.status !== "CONFIRMED") {
-      resolvedFindings.push({
-        findingId: f.id,
-        category: f.category,
-        previousStatus: f.status,
-        newStatus: "CONFIRMED",
-        answer: cleanAnswer,
-      });
-
-      const alreadyHasChecklist = nextChecklist.some((c) =>
-        c.findingIds.includes(f.id)
+      nextFindings = nextFindings.map((f) =>
+        f.id === targetFinding!.id
+          ? {
+              ...f,
+              status: "CONFIRMED",
+              quotes: f.quotes.includes(cleanClientAnswer)
+                ? f.quotes
+                : [...f.quotes, cleanClientAnswer],
+              explanation: `${f.explanation}${wordingNote}`,
+              question: undefined,
+              flaggedForReview: false,
+              reviewReason:
+                "Confirmed by team after Client Clarification review (review wording before final contract).",
+              origin: "user",
+            }
+          : f
       );
-      if (!alreadyHasChecklist) {
-        const title = `Confirm & implement ${f.category}: ${truncateAtWordBoundary(cleanAnswer, 96)}`;
+
+      if (!nextChecklist.some((c) => c.findingIds.includes(targetFinding!.id))) {
+        const title = `Confirm & implement ${targetFinding.category}: ${truncateAtWordBoundary(effectiveConfirmedText, 96)}`;
         nextChecklist.push({
-          id: `cc_${nextChecklist.length + 1}`,
+          id: `cc_${nextChecklist.length + 1}_${Date.now().toString(36)}`,
           title,
-          findingIds: [f.id],
+          findingIds: [targetFinding.id],
           origin: "user",
           completed: false,
         });
         addedChecklistTitles.push(title);
       }
+    } else {
+      const newId = `uc_reply_${nextFindings.length + 1}`;
+      resolvedFindingId = newId;
+      resolvedCategory = "Client Clarification";
+      nextFindings.push({
+        id: newId,
+        category: "Client Clarification",
+        status: "CONFIRMED",
+        quotes: [cleanClientAnswer],
+        explanation: `Resolved via Client Clarification review in response to "${targetReview.question}".${
+          confirmedWording?.trim() && confirmedWording.trim() !== cleanClientAnswer
+            ? ` Confirmed as: "${effectiveConfirmedText}".`
+            : ""
+        }`,
+        origin: "user",
+        reviewReason: "Confirmed by team from Client Clarification reply.",
+      });
+      resolvedFindings.push({
+        findingId: newId,
+        category: "Client Clarification",
+        previousStatus: "MISSING",
+        newStatus: "CONFIRMED",
+        answer: effectiveConfirmedText,
+      });
+      const checkTitle = `Clarified requirement: ${truncateAtWordBoundary(effectiveConfirmedText, 96)}`;
+      nextChecklist.push({
+        id: `cc_${nextChecklist.length + 1}_${Date.now().toString(36)}`,
+        title: checkTitle,
+        findingIds: [newId],
+        origin: "user",
+        completed: false,
+      });
+      addedChecklistTitles.push(checkTitle);
+    }
+  } else if (decision === "exclude") {
+    const labelPrefix = targetFinding
+      ? targetFinding.category
+      : truncateAtWordBoundary(targetReview.question, 56);
+    const exclusionLabel = `${labelPrefix}: ${truncateAtWordBoundary(cleanClientAnswer, 72)}`;
+    if (
+      !nextExclusions.some(
+        (ex) => ex.label.toLowerCase() === exclusionLabel.toLowerCase()
+      )
+    ) {
+      nextExclusions.push({
+        id: `ex_reply_${nextExclusions.length + 1}_${Date.now().toString(36)}`,
+        label: exclusionLabel,
+        rationale: `Client answer: "${cleanClientAnswer}"`,
+        origin: "user",
+      });
     }
 
-    return {
-      ...f,
-      status: "CONFIRMED",
-      quotes: f.quotes.includes(cleanAnswer) ? f.quotes : [...f.quotes, cleanAnswer],
-      explanation: `${f.explanation} Client clarified: "${cleanAnswer}".`,
-      question: undefined,
-      flaggedForReview: false,
-      reviewReason: "Updated from Client Clarification Link reply (review wording before final contract).",
-      origin: "user",
-    };
-  });
-
-  // For answered questions not mapped to an existing finding, classify before committing
-  let unmappedCounter = 0;
-  for (const ans of answeredItems) {
-    if (ans.findingId && prevBrief.findings.some((f) => f.id === ans.findingId)) {
-      continue;
-    }
-    const cleanAnswer = ans.answer.trim();
-    const kind = classifyClarificationAnswer(cleanAnswer);
-
-    if (kind === "refusal") {
-      const label = `${ans.question.slice(0, 56)}: ${cleanAnswer}`;
-      if (!nextExclusions.some((ex) => ex.label.toLowerCase() === label.toLowerCase())) {
-        nextExclusions.push({
-          id: `ex_reply_${nextExclusions.length + 1}`,
-          label,
-          rationale: "Declined by client via clarification link.",
-          origin: "user",
+    if (targetFinding) {
+      const prevStatus = targetFinding.status;
+      nextFindings = nextFindings.map((f) =>
+        f.id === targetFinding!.id
+          ? {
+              ...f,
+              status: "UNCLEAR",
+              quotes: f.quotes.includes(cleanClientAnswer)
+                ? f.quotes
+                : [...f.quotes, cleanClientAnswer],
+              explanation: `${f.explanation} Client declined/excluded during review: "${cleanClientAnswer}".`,
+              question: undefined,
+              flaggedForReview: false,
+              reviewReason: "Team excluded this item based on client answer.",
+              origin: "user",
+            }
+          : f
+      );
+      if (prevStatus !== "UNCLEAR") {
+        resolvedFindings.push({
+          findingId: targetFinding.id,
+          category: targetFinding.category,
+          previousStatus: prevStatus,
+          newStatus: "UNCLEAR",
+          answer: `${cleanClientAnswer} (excluded)`,
         });
       }
-      continue;
     }
-
-    unmappedCounter += 1;
-    const newId = `uc_reply_${nextFindings.length + unmappedCounter}`;
-
-    if (kind === "uncertain") {
+  } else {
+    // decision === "keep_open": finding remains UNCLEAR with client answer stored as context, question stays open
+    if (targetFinding) {
+      const keptQuestion =
+        targetFinding.question ?? matchedQuestion?.question ?? targetReview.question;
+      nextFindings = nextFindings.map((f) =>
+        f.id === targetFinding!.id
+          ? {
+              ...f,
+              status: "UNCLEAR",
+              quotes: f.quotes.includes(cleanClientAnswer)
+                ? f.quotes
+                : [...f.quotes, cleanClientAnswer],
+              explanation: `${f.explanation} Client context (kept open): "${cleanClientAnswer}".`,
+              question: keptQuestion,
+              flaggedForReview: true,
+              reviewReason: "Kept open during review; follow up with client before quoting.",
+              origin: f.origin,
+            }
+          : f
+      );
+    } else {
+      const newId = `uc_open_${nextFindings.length + 1}`;
+      resolvedFindingId = newId;
+      resolvedCategory = "Client Clarification";
       nextFindings.push({
         id: newId,
         category: "Client Clarification",
         status: "UNCLEAR",
-        quotes: [cleanAnswer],
-        explanation: `Client replied "${cleanAnswer}" in response to "${ans.question}" (remains unresolved).`,
-        question: ans.question,
+        quotes: [cleanClientAnswer],
+        explanation: `Client replied "${cleanClientAnswer}" to "${targetReview.question}" (kept open by team).`,
+        question: targetReview.question,
         flaggedForReview: true,
-        origin: "extracted",
+        reviewReason: "Kept open during review; still unresolved.",
+        origin: "user",
       });
-      continue;
     }
-
-    nextFindings.push({
-      id: newId,
-      category: "Client Clarification",
-      status: "CONFIRMED",
-      quotes: [cleanAnswer],
-      explanation: `Resolved via Client Clarification Link in response to "${ans.question}".`,
-      origin: "user",
-      reviewReason: "Imported from Client Clarification Link reply.",
-    });
-    resolvedFindings.push({
-      findingId: newId,
-      category: "Client Clarification",
-      previousStatus: "MISSING",
-      newStatus: "CONFIRMED",
-      answer: cleanAnswer,
-    });
-    const checkTitle = `Clarified requirement: ${truncateAtWordBoundary(cleanAnswer, 96)}`;
-    nextChecklist.push({
-      id: `cc_${nextChecklist.length + 1}`,
-      title: checkTitle,
-      findingIds: [newId],
-      origin: "user",
-      completed: false,
-    });
-    addedChecklistTitles.push(checkTitle);
   }
 
-  // Only remove questions whose answer was a concrete confirmation or clear refusal;
-  // uncertain/ambiguous answers leave the question open.
-  const remainingQuestions = prevBrief.questions
-    .filter((q) => !resolvedQuestionIds.has(q.id))
-    .map((q, idx) => ({ ...q, rank: idx + 1 }));
+  // Only confirm and exclude resolve open questions; keep_open leaves the open question in place
+  const shouldCloseQuestion = decision === "confirm" || decision === "exclude";
+  const remainingQuestions = shouldCloseQuestion
+    ? prevBrief.questions
+        .filter((q) => {
+          if (matchedQuestion && q.id === matchedQuestion.id) return false;
+          if (normalizeMatchText(q.question) === normQuestion) return false;
+          if (resolvedFindingId && q.findingId === resolvedFindingId) return false;
+          return true;
+        })
+        .map((q, idx) => ({ ...q, rank: idx + 1 }))
+    : prevBrief.questions;
 
   const clearedQuestionCount =
     prevBrief.questions.length - remainingQuestions.length;
 
-  const afterClarityPct = computeClarityPct(nextFindings);
-
-  const newAnsweredRecords: AnsweredQuestionRecord[] = answeredItems.map((ans, idx) => ({
-    id: `ans_${Date.now()}_${idx + 1}`,
-    question: ans.question,
-    answer: ans.answer.trim(),
-    clientName: reply.clientName?.trim() || undefined,
-    clientMessage: idx === 0 ? reply.extraNotes?.trim() || undefined : undefined,
-    answeredAt: now,
-    findingId: ans.findingId,
-  }));
-
-  if (newAnsweredRecords.length === 0 && reply.extraNotes?.trim()) {
-    newAnsweredRecords.push({
-      id: `ans_${Date.now()}_note`,
-      question: "Client message / clarification",
-      answer: reply.extraNotes.trim(),
-      clientName: reply.clientName?.trim() || undefined,
-      answeredAt: now,
-    });
-  }
-
-  const remainingUnclearCount = nextFindings.filter((f) => f.status === "UNCLEAR").length;
+  const remainingUnclearCount = nextFindings.filter(
+    (f) => f.status === "UNCLEAR"
+  ).length;
   const nextManualVerifications = prevBrief.manualVerifications.map((mv) => {
     if (!/UNCLEAR quote\(s\)/i.test(mv.title)) return mv;
     if (remainingUnclearCount === 0) {
@@ -964,34 +1110,74 @@ export function applyClarificationReplyToBrief(params: {
     };
   });
 
-  const nextBrief: EditableBriefState = {
-    ...prevBrief,
-    findings: nextFindings,
-    checklist: nextChecklist,
-    questions: remainingQuestions,
-    exclusions: nextExclusions,
-    manualVerifications: nextManualVerifications,
-    answeredQuestions: [
-      ...(prevBrief.answeredQuestions ?? []),
-      ...newAnsweredRecords,
-    ],
+  const decidedItem: PendingAnswerReviewItem = {
+    ...targetReview,
+    findingId: resolvedFindingId ?? targetReview.findingId,
+    findingCategory: resolvedCategory ?? targetReview.findingCategory,
+    status: "decided",
+    decision,
+    confirmedWording:
+      decision === "confirm" && confirmedWording?.trim()
+        ? confirmedWording.trim()
+        : undefined,
+    decidedAt: now,
   };
+
+  const nextPendingReviews = reviews.map((r) =>
+    r.id === reviewItemId ? decidedItem : r
+  );
+
+  const prevAnswered = prevBrief.answeredQuestions ?? [];
+  const nextAnsweredRecord: AnsweredQuestionRecord = {
+    id: `ans_${targetReview.id}`,
+    question: targetReview.question,
+    answer:
+      decision === "confirm" ? effectiveConfirmedText : cleanClientAnswer,
+    decision,
+    clientName: targetReview.clientName,
+    clientMessage: targetReview.clientMessage,
+    answeredAt: now,
+    findingId: resolvedFindingId,
+  };
+  const existingAnsIdx = prevAnswered.findIndex(
+    (a) => a.id === nextAnsweredRecord.id
+  );
+  const nextAnsweredQuestions =
+    existingAnsIdx >= 0
+      ? prevAnswered.map((a, idx) =>
+          idx === existingAnsIdx ? nextAnsweredRecord : a
+        )
+      : [...prevAnswered, nextAnsweredRecord];
+
+  const afterClarityPct = computeClarityPct(nextFindings);
 
   const diff: ScopeDiffEntry = {
     id: `diff_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     appliedAt: now,
-    clientName: reply.clientName?.trim() || undefined,
+    decision,
+    question: targetReview.question,
+    clientAnswer: cleanClientAnswer,
+    clientName: targetReview.clientName,
     beforeClarityPct,
     afterClarityPct,
     resolvedFindings,
     addedChecklistTitles,
     clearedQuestionCount,
-    extraNotes: reply.extraNotes?.trim() || undefined,
+    extraNotes: targetReview.clientMessage,
   };
 
   return {
-    nextBrief,
+    nextBrief: {
+      ...prevBrief,
+      findings: nextFindings,
+      checklist: nextChecklist,
+      questions: remainingQuestions,
+      exclusions: nextExclusions,
+      manualVerifications: nextManualVerifications,
+      answeredQuestions: nextAnsweredQuestions,
+      pendingAnswerReviews: nextPendingReviews,
+    },
     diff,
-    replyMessageText: formatClientReplyAsMessageText(reply),
+    decisionItem: decidedItem,
   };
 }

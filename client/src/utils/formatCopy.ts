@@ -10,6 +10,11 @@ import {
   type UpcomingQuestion,
 } from "../../../shared/schema.js";
 
+import type {
+  AnswerReviewDecision,
+  PendingAnswerReviewItem,
+} from "./clarificationLink.js";
+
 export interface MilestonePlanItem {
   id: string;
   phase: string;
@@ -29,6 +34,7 @@ export interface AnsweredQuestionRecord {
   id: string;
   question: string;
   answer: string;
+  decision?: AnswerReviewDecision;
   clientName?: string;
   clientMessage?: string;
   answeredAt: string;
@@ -45,6 +51,7 @@ export interface EditableBriefState {
   checklist: ChecklistItem[];
   questions: RankedQuestion[];
   answeredQuestions?: AnsweredQuestionRecord[];
+  pendingAnswerReviews?: PendingAnswerReviewItem[];
   upcomingQuestions: UpcomingQuestion[];
   manualVerifications: ManualVerificationItem[];
   contradictions: ContradictionFlag[];
@@ -95,11 +102,20 @@ export function formatBriefAsMarkdown(
   const unclear = brief.findings.filter((f) => f.status === "UNCLEAR");
   const missing = brief.findings.filter((f) => f.status === "MISSING");
 
+  const pendingReviewsCount = (brief.pendingAnswerReviews ?? []).filter(
+    (item) => item.status === "pending"
+  ).length;
+
   const lines: string[] = [
     `# ${brief.projectTitle}${brief.titleEditedByUser ? " *(User-edited)*" : ""}`,
     "",
     "> **DRAFT — REQUIRES MANUAL REVIEW**",
     `> Source: ${brief.sourceType === "audio" ? "Transcribed Call / Audio" : "Pasted Client Request"} · Provider: ${meta.provider.name}. Client remains the authority on unresolved decisions.`,
+    ...(pendingReviewsCount > 0
+      ? [
+          `> **Pending review:** ${pendingReviewsCount} client answer${pendingReviewsCount === 1 ? "" : "s"} awaiting review (excluded until confirmed).`,
+        ]
+      : []),
     "",
     "## Summary",
     `${brief.summary}${brief.summaryEditedByUser ? " *(User-edited)*" : ""}`,

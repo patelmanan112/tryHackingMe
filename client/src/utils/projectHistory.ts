@@ -8,10 +8,10 @@ import {
   type RankedQuestion,
   type SourceType,
 } from "../../../shared/schema.js";
-import {
-  classifyClarificationAnswer,
-  type ClientFeedbackEntry,
-  type ScopeDiffEntry,
+import type {
+  ClientFeedbackEntry,
+  PendingAnswerReviewItem,
+  ScopeDiffEntry,
 } from "./clarificationLink.js";
 import type { EditableBriefState } from "./formatCopy.js";
 
@@ -285,16 +285,90 @@ export function appendFollowUpToEntry(params: {
   const userUpcoming = prevBrief.upcomingQuestions.filter((u) => u.origin === "user");
   nextBrief.upcomingQuestions = [...nextBrief.upcomingQuestions, ...userUpcoming];
 
-  // 4. Preserve user-edited/user-added open questions & drop questions already resolved by client confirmation/refusal
-  const resolvedQuestionKeys = new Set(
-    (prevBrief.answeredQuestions ?? [])
-      .filter((ans) => classifyClarificationAnswer(ans.answer) !== "uncertain")
-      .map((ans) => normalizeKey(ans.question))
+  // 4. Preserve pending & decided clarification review items (remapping shifted finding IDs via findingId or question text)
+  const prevReviews = prevBrief.pendingAnswerReviews ?? [];
+  const nextQuestionsByKey = new Map(
+    nextBrief.questions.map((q) => [normalizeKey(q.question), q])
+  );
+  const nextFindingsByQuestionKey = new Map(
+    nextBrief.findings
+      .filter((f) => Boolean(f.question))
+      .map((f) => [normalizeKey(f.question!), f])
   );
 
+  nextBrief.pendingAnswerReviews = prevReviews.map((rev): PendingAnswerReviewItem => {
+    const mappedById = rev.findingId ? oldToNewFindingId.get(rev.findingId) : undefined;
+    if (mappedById) {
+      const f = nextBrief.findings.find((item) => item.id === mappedById);
+      return {
+        ...rev,
+        findingId: mappedById,
+        findingCategory: f?.category ?? rev.findingCategory,
+      };
+    }
+
+    const qKey = normalizeKey(rev.question);
+    const stillHasSameId =
+      rev.findingId && nextBrief.findings.some((f) => f.id === rev.findingId);
+    if (stillHasSameId) {
+      const f = nextBrief.findings.find((item) => item.id === rev.findingId);
+      return {
+        ...rev,
+        findingCategory: f?.category ?? rev.findingCategory,
+      };
+    }
+
+    const matchedNextQ = nextQuestionsByKey.get(qKey);
+    const matchedNextF = nextFindingsByQuestionKey.get(qKey);
+    const fallbackByCategory =
+      !matchedNextQ && !matchedNextF && rev.findingCategory
+        ? nextBrief.findings.find(
+            (f) => normalizeKey(f.category) === normalizeKey(rev.findingCategory!)
+          )
+        : undefined;
+
+    const remappedFindingId =
+      matchedNextQ?.findingId ??
+      matchedNextF?.id ??
+      fallbackByCategory?.id ??
+      rev.findingId;
+
+    return {
+      ...rev,
+      findingId: remappedFindingId,
+      findingCategory:
+        matchedNextF?.category ?? fallbackByCategory?.category ?? rev.findingCategory,
+    };
+  });
+
+  // 5. Preserve user-edited/user-added open questions & drop ONLY questions explicitly resolved by human Confirm/Exclude
+  const pendingQuestionKeys = new Set(
+    nextBrief.pendingAnswerReviews
+      .filter((rev) => rev.status === "pending")
+      .map((rev) => normalizeKey(rev.question))
+  );
+  const resolvedQuestionKeys = new Set<string>([
+    ...nextBrief.pendingAnswerReviews
+      .filter(
+        (rev) =>
+          rev.status === "decided" &&
+          (rev.decision === "confirm" || rev.decision === "exclude")
+      )
+      .map((rev) => normalizeKey(rev.question)),
+    ...(prevBrief.answeredQuestions ?? [])
+      .filter(
+        (ans) =>
+          (ans.decision === "confirm" || ans.decision === "exclude") &&
+          !pendingQuestionKeys.has(normalizeKey(ans.question))
+      )
+      .map((ans) => normalizeKey(ans.question)),
+  ]);
+
   const filteredExtractedQuestions = nextBrief.questions.filter((q) => {
+    const qKey = normalizeKey(q.question);
+    if (pendingQuestionKeys.has(qKey)) return true;
     if (q.findingId && promotedFindingIds.has(q.findingId)) return false;
-    if (resolvedQuestionKeys.has(normalizeKey(q.question))) return false;
+    if (resolvedQuestionKeys.has(qKey)) return false;
     return true;
   });
 
