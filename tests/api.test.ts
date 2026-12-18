@@ -852,4 +852,33 @@ describe("POST /api/analyze", () => {
       questions.some((q) => /simple callback request form or live calendar availability/i.test(q.question))
     ).toBe(false);
   });
+
+  it("exposes GET /api/health with ok, service, provider, and uptimeSec", async () => {
+    const app = createApp();
+    const res = await request(app).get("/api/health");
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.service).toBe("BriefReady API");
+    expect(typeof res.body.provider).toBe("string");
+    expect(typeof res.body.uptimeSec).toBe("number");
+  });
+
+  it("handles an unseen messy WhatsApp-style rambling note accurately", async () => {
+    const app = createApp();
+    const whatsappNote =
+      "hey bro quick update from client call lol!! need website with contact form & gallery (def no mobile app!!), payment by cash or card at shop, timeline unclear gotta check partner nxt week thx!!";
+    const res = await request(app)
+      .post("/api/analyze")
+      .send({ text: whatsappNote, strategy: "local-only" });
+
+    expect(res.status).toBe(200);
+    const parsed = AnalyzedBriefSchema.parse(res.body);
+    const confirmedQuotes = parsed.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes.map((q) => q.toLowerCase()));
+    expect(confirmedQuotes).toEqual(
+      expect.arrayContaining(["website", "contact form", "gallery"])
+    );
+    expect(confirmedQuotes.some((q) => q.includes("mobile app"))).toBe(false);
+  });
 });

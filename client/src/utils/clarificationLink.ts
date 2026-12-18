@@ -493,8 +493,8 @@ export function parseClarificationReplyInput(
   if (!trimmed) return null;
 
   try {
-    // 1. Support full or partial return URL containing ?reply=... or ?r=...
-    const paramMatch = trimmed.match(/[?&](?:reply|r)=([^&#\s]+)/i);
+    // 1. Support full or partial return URL containing #r=... / #reply=... or ?r=... / ?reply=...
+    const paramMatch = trimmed.match(/[?&#](?:reply|r)=([^&#\s]+)/i);
     if (paramMatch?.[1]) {
       const decoded = decodeReplyTokenPayload(paramMatch[1]);
       if (decoded) return decoded;

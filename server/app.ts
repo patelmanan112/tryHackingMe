@@ -245,6 +245,16 @@ export function createApp(config: AppConfig = {}) {
     });
   }
 
+  // Dedicated health check endpoint for uptime monitors and cold-start wake-up checks
+  app.get("/api/health", (_req: Request, res: Response) => {
+    res.status(200).json({
+      ok: true,
+      service: "BriefReady API",
+      provider: adapter.info.id,
+      uptimeSec: Math.round(process.uptime()),
+    });
+  });
+
   // Single backend API endpoint: POST /api/analyze (accepts JSON text OR multipart audio)
   app.post(
     "/api/analyze",

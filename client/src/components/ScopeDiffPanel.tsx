@@ -78,7 +78,7 @@ export function ScopeDiffPanel({
 
   const portableShareUrl = useMemo(() => {
     const compactToken = encodeClarificationSnapshot(brief);
-    const path = `${shortClientFormPath}?s=${encodeURIComponent(compactToken)}`;
+    const path = `${shortClientFormPath}#s=${encodeURIComponent(compactToken)}`;
     if (typeof window === "undefined") return path;
     return `${window.location.origin}${path}`;
   }, [brief, shortClientFormPath]);

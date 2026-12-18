@@ -73,8 +73,17 @@ const RATING_OPTIONS: Array<{ rating: number; label: string }> = [
 export function ClarifyPage() {
   const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("s") ?? searchParams.get("d") ?? "";
-  const projectId = routeProjectId ?? searchParams.get("pid") ?? "";
+  const hashParams = useMemo(() => {
+    if (typeof window === "undefined") return new URLSearchParams("");
+    return new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  }, []);
+  const token =
+    hashParams.get("s") ??
+    hashParams.get("d") ??
+    searchParams.get("s") ??
+    searchParams.get("d") ??
+    "";
+  const projectId = routeProjectId ?? hashParams.get("pid") ?? searchParams.get("pid") ?? "";
 
   const hasLocalWorkspace = useMemo(
     () => canSyncReplyInCurrentBrowser(projectId),
@@ -169,11 +178,11 @@ export function ClarifyPage() {
 
     if (projectId && typeof window !== "undefined") {
       setReturnUrl(
-        `${window.location.origin}/project/${encodeURIComponent(projectId)}?r=${encodeURIComponent(replyToken)}`
+        `${window.location.origin}/project/${encodeURIComponent(projectId)}#r=${encodeURIComponent(replyToken)}`
       );
     } else if (typeof window !== "undefined") {
       setReturnUrl(
-        `${window.location.origin}/?r=${encodeURIComponent(replyToken)}`
+        `${window.location.origin}/#r=${encodeURIComponent(replyToken)}`
       );
     }
   };

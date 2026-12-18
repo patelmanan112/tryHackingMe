@@ -46,12 +46,21 @@ export function BenchmarkPage() {
               {primary ? `${primary.totalCases}-Case` : "Automated"} Benchmark Scorecard
             </h1>
             <p className="mt-1.5 text-[14px] text-[#5E554A]">
-              Evaluated across vague requests, cross-message contradictions, spoken
-              call transcripts, and prompt-injection payloads. Run locally via{" "}
+              Measures the offline{" "}
+              <strong className="font-medium text-[#1F1B16]">
+                Local Deterministic Analyzer
+              </strong>{" "}
+              and{" "}
+              <strong className="font-medium text-[#1F1B16]">
+                Hallucination-Stress Verification Harness
+              </strong>{" "}
+              across vague requests, cross-message contradictions, spoken call
+              transcripts, and prompt-injection payloads via{" "}
               <code className="rounded bg-[#EFE9DF] px-1.5 py-0.5 font-mono text-[12px]">
                 npm run benchmark
               </code>
-              .
+              . Live cloud API rows (Gemini/OpenAI/Anthropic) are excluded from
+              this offline matrix unless run separately with API keys.
             </p>
           </div>
           <Link

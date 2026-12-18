@@ -7,6 +7,7 @@ import {
   classifyClarificationAnswer,
   decodeClarificationSnapshot,
   encodeClarificationReplyBlock,
+  encodeClarificationReplyToken,
   encodeClarificationSnapshot,
   parseClarificationReplyFlexible,
   parseClarificationReplyInput,
@@ -119,6 +120,27 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
 
     const parsed = parseClarificationReplyInput(block);
     expect(parsed).not.toBeNull();
+
+    // Fragment URLs (#r=...) must also decode cleanly so tokens never hit HTTP server logs
+    const replyToken = encodeClarificationReplyToken({
+      v: 1,
+      replyId: "rep_structured_1",
+      projectTitle: brief.projectTitle,
+      respondedAt: "2026-12-17T10:00:00.000Z",
+      clientName: "Sam Rider",
+      answers: [
+        {
+          questionId: "q1",
+          findingId: "f2",
+          question: "What target date replaces ASAP?",
+          answer: "Launch target is 2027-01-20.",
+        },
+      ],
+    });
+    const parsedFromHash = parseClarificationReplyInput(
+      `https://code-cracker.vercel.app/project/proj_demo_1#r=${encodeURIComponent(replyToken)}`
+    );
+    expect(parsedFromHash?.answers[0]?.answer).toBe("Launch target is 2027-01-20.");
 
     // Importing must NOT mutate findings, checklist, exclusions, or open questions
     const { nextBrief: queuedBrief, addedCount, replyMessageText } =

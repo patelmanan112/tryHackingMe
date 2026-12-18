@@ -193,7 +193,7 @@ describe("Quote Highlighting & Copy Formatters", () => {
       exclusions: [],
     };
 
-    // Bug 4: guest client form button must embed portable ?s= token (not rely on localStorage)
+    // Bug 4: guest client form button must embed portable #s= fragment token (not sent in HTTP URLs)
     const scopeDiffHtml = renderToStaticMarkup(
       createElement(ScopeDiffPanel, {
         projectId: "proj_guest_1",
@@ -203,7 +203,7 @@ describe("Quote Highlighting & Copy Formatters", () => {
         onImportReply: () => ({ ok: true }),
       })
     );
-    expect(scopeDiffHtml).toMatch(/href="\/client-answer\/proj_guest_1\?s=/);
+    expect(scopeDiffHtml).toMatch(/href="\/client-answer\/proj_guest_1#s=/);
 
     // Bug 5: ProjectBriefPage missing-project state must not claim "strictly in memory"
     // and when ?r= is present, must explain how to paste the reply into the open project without reloading

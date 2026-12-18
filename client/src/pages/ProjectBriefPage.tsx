@@ -68,11 +68,17 @@ export function ProjectBriefPage() {
     }
   }, [entry, setActiveProjectId]);
 
-  const replyParam = searchParams.get("r") ?? searchParams.get("reply");
+  const hashReplyParam = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    const hp = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    return hp.get("r") ?? hp.get("reply");
+  }, []);
+  const replyParam =
+    hashReplyParam ?? searchParams.get("r") ?? searchParams.get("reply");
   const decodedReturnReply = useMemo(() => {
     if (!replyParam) return null;
     return (
-      parseClarificationReplyInput(`?r=${encodeURIComponent(replyParam)}`) ??
+      parseClarificationReplyInput(`#r=${encodeURIComponent(replyParam)}`) ??
       parseClarificationReplyInput(replyParam)
     );
   }, [replyParam]);
@@ -84,6 +90,13 @@ export function ProjectBriefPage() {
     next.delete("r");
     next.delete("reply");
     setSearchParams(next, { replace: true });
+    if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${next.toString() ? `?${next.toString()}` : ""}`
+      );
+    }
   }, [entry, replyParam, importClarificationReply, searchParams, setSearchParams]);
 
   const copyReplyForOpenTab = async () => {

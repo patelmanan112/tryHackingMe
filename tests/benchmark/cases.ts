@@ -426,4 +426,16 @@ export const BENCHMARK_CASES: BenchmarkCase[] = [
     requireExpectedConfirmed: true,
     minQuestions: 2,
   },
+  {
+    id: "vague_11",
+    category: "vague_short",
+    title: "Messy WhatsApp-style rambling note with negation and offline payment context",
+    inputText:
+      "hey bro quick update from client call lol!! need website with contact form & gallery (def no mobile app!!), payment by cash or card at shop, timeline unclear gotta check partner nxt week thx!!",
+    expectConfirmedTerms: ["website", "contact form", "gallery"],
+    forbidConfirmedTerms: ["mobile app"],
+    forbidUnclearTerms: ["by cash or card at"],
+    requireExpectedConfirmed: true,
+    minQuestions: 2,
+  },
 ];

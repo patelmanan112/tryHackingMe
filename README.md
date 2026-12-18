@@ -7,7 +7,9 @@
 An evidence-backed scope studio for freelancers and small teams.
 Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)**
+**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Sample Word (.docx)](docs/sample-confirmed-brief.docx)** · **[Sample PDF](docs/sample-confirmed-brief.pdf)**
+
+> Interactive 60–90s judge walkthrough: click **Demo account** on the live site to load a sample project, inspect quotes, queue client replies for human review, test Scope Lock + Change Request Check, and export Word/PDF. *(Optional: add a hosted 60–90s demo video/GIF URL here before final submission.)*
 
 Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 
@@ -19,6 +21,7 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 
 ## Contents
 
+- [What we improved](#what-we-improved)
 - [The problem](#the-problem)
 - [Our solution](#our-solution)
 - [Try it in 2 minutes](#try-it-in-2-minutes)
@@ -29,11 +32,33 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 - [Privacy and security](#privacy-and-security)
 - [Tech stack](#tech-stack)
 - [Run it locally](#run-it-locally)
+- [Deploy](#deploy)
 - [API](#api)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
 - [Team](#team)
+
+---
+
+## What we improved
+
+Between Round 2 and Round 3, we delivered three core engineering improvements while keeping human review in control of every confirmed scope decision:
+
+1. **Audio Call Intake & Local Whisper Pipeline**
+   - **Before:** Intake supported pasted text only; uploaded calls and browser mic recordings failed on varied codecs and low-memory hosts.
+   - **After:** Uploaded MP3/WAV/WebM/M4A/OGG audio is decoded in-memory via `ffmpeg-static` to 16 kHz mono PCM for offline `Xenova/whisper-tiny.en` transcription, with live browser caption fallback (disabled in `Local only` mode), a built-in demo call WAV, and `DISABLE_LOCAL_WHISPER` cloud routing for 512 MB hosts.
+   - **Evidence:** [`server/services/localWhisper.ts`](server/services/localWhisper.ts), [`client/src/components/AudioIntakePanel.tsx`](client/src/components/AudioIntakePanel.tsx), [`tests/localWhisper.test.ts`](tests/localWhisper.test.ts).
+
+2. **Multi-Engine Routing & Resilient Provider Fallback**
+   - **Before:** Requests depended on a single external Gemini call and broke during upstream `503` / quota spikes or cold starts.
+   - **After:** Users choose between **Local → Cloud**, **Cloud → Local**, and **Local only** strategies across Google Gemini, OpenAI, Anthropic Claude, and the local deterministic analyzer with automatic fallback/escalation, transparent response origin labels, dedicated `/api/health` readiness checks, and a 25–50s Render cold-start notice.
+   - **Evidence:** [`server/services/analyzeService.ts`](server/services/analyzeService.ts), [`server/adapters/providerFactory.ts`](server/adapters/providerFactory.ts), [`server/app.ts`](server/app.ts), [`tests/api.test.ts`](tests/api.test.ts).
+
+3. **Human-Gated Clarification Loop, Contradiction Detection & Locked-Scope Change Check**
+   - **Before:** Round 2 briefs had no cross-message contradiction checks, no post-quote client follow-up workflow, and an initial heuristic reply importer that auto-confirmed items from regex guesses.
+   - **After:** Detects timeline/budget/scope contradictions across turns, shares `#fragment` client clarification links without server storage, queues every reply into **Pending Review** cards (`Confirm`, `Exclude`, `Keep open` with editable wording and zero auto-confirmation), enforces **Scope Lock & Change Request Check** (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`) with fixed `[price]`/`[time]` draft replies, and exports `.docx`/`.pdf`/`.md` briefs containing change-request logs.
+   - **Evidence:** [`server/services/contradictionDetector.ts`](server/services/contradictionDetector.ts), [`client/src/utils/clarificationLink.ts`](client/src/utils/clarificationLink.ts), [`client/src/components/ScopeDiffPanel.tsx`](client/src/components/ScopeDiffPanel.tsx), [`client/src/utils/changeRequestCheck.ts`](client/src/utils/changeRequestCheck.ts), [`tests/round3Features.test.ts`](tests/round3Features.test.ts), [`tests/changeRequestCheck.test.ts`](tests/changeRequestCheck.test.ts).
 
 ---
 
@@ -156,33 +181,33 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 73 tests in 10 files
+npm test            # 75 tests in 10 files
 npm run typecheck
-npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
+npm run build
+npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md (local + stress harness)
 ```
 
-The 42-case regression suite covers vague requests (10 cases, including false-flag checks on `"clean energy"` and `"pay by cash or card"`), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (16 cases).
+The 43-case regression suite covers vague requests (11 cases, including false-flag checks on `"clean energy"`, `"pay by cash or card"`, and a rambling WhatsApp-style note), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (16 cases).
 
-| Suite | Cases passed | Unsupported confirmations | Checklist confirmed-only |
+| Suite measured | Cases passed | Unsupported confirmations | Checklist confirmed-only |
 | --- | --- | --- | --- |
-| Local analyzer | 42/42 | 0% | 100% |
-| Hallucination-stress harness | 42/42 | 0% | 100% |
+| Local Analyzer + Whisper (Offline) | 43/43 | 0% | 100% |
+| Hallucination-Stress Verification Harness | 43/43 | 0% | 100% |
 
-The stress harness deliberately injects an invented requirement and checklist item into each response, to show that the verification layer removes them.
+The stress harness deliberately injects an invented requirement and checklist item into each response to prove the server quote verification layer strips ungrounded claims.
 
-**What this does and does not show:** these are regression cases written by our team. They show that the safety rules hold on those inputs. They are not a measure of accuracy on unseen client messages, and the table does not include a live cloud model.
+**What this does and does not show:** these measured rows reflect the offline deterministic analyzer and verification harness on 43 regression cases (`scripts/runBenchmark.ts` also accepts `--live-gemini` when a `GEMINI_API_KEY` is configured). The table above does not benchmark live Gemini, OpenAI, or Anthropic API accuracy.
 
 ---
 
 ## Privacy and security
 
-- **No server database.** The server does not store client text or audio. Uploads are held in memory; local audio decoding uses temporary files that are deleted after use.
-- **Browser storage.** Signed-in and demo users have projects saved in this browser's `localStorage`. Guest projects are not saved. Clarification data also passes through `localStorage` and the link itself.
-- **External providers.** With a Gemini or other cloud engine, including escalation from the default engine, client text or audio is sent to that provider. Choose **Local only** to avoid this. Browser-based live captions, where used, may be processed by the browser vendor.
-- **No request logging.** Client wording and audio are not written to server logs.
-- **Prompt injection.** Client text is wrapped as data for the model, and output must pass schema and quote checks.
-- **Limits.** 32 KB JSON body, 10,000 characters, 10 MB audio, 20 requests per minute per IP.
-- **Server-side keys** and security headers (`nosniff`, `X-Frame-Options: DENY`, `no-referrer`).
+- **No server database.** The server does not store client text, audio, or clarification replies. Uploads are held in memory; local audio decoding uses temporary files that are deleted after use.
+- **Browser storage.** Signed-in and demo users have projects saved in this browser's `localStorage` under per-user keys (`usr_*`). Guest briefs are not persisted across reloads.
+- **Fragment-only clarification links (`#s=` and `#r=`).** Portable share and return links store tokens in the URL fragment after `#` so clarification payloads stay in the browser and never hit web server HTTP access logs or `Referer` headers (unencrypted locally, so anyone holding the link can decode it).
+- **External providers.** With Gemini, OpenAI, or Anthropic enabled (including escalation from `Local → Cloud`), request text or audio is sent to that provider. Choose **Local only** to keep analysis offline and disable browser vendor mic captions.
+- **No request logging.** Client wording and audio are never written to server logs.
+- **Prompt injection & limits.** Client text is wrapped as data and verified against verbatim quotes. Server enforces 32 KB JSON body, 10,000 characters, 10 MB audio, 20 req/min rate limit (with configurable `TRUST_PROXY`), and `nosniff`, `X-Frame-Options: DENY`, `no-referrer`.
 
 ---
 
@@ -232,9 +257,23 @@ NODE_ENV=production npm start
 
 ---
 
+## Deploy
+
+The live submission splits the static frontend onto **Vercel** and the Express API onto **Render**:
+
+| Layer | Host & URL | Build / Start configuration |
+| --- | --- | --- |
+| Frontend | Vercel · `https://code-cracker.vercel.app/` | `vercel.json` builds with `npm run build:client` (`client/dist`), setting `VITE_API_BASE_URL=https://tryhackingme.onrender.com` |
+| Backend | Render · `https://tryhackingme.onrender.com` | Starts via `npm start` (`node --max-old-space-size=320 server/boot.mjs`) with `NODE_ENV=production`, `TRUST_PROXY=1`, `CORS_ORIGIN=https://code-cracker.vercel.app`, and `DISABLE_LOCAL_WHISPER=true` on 512 MB instances |
+
+When the Render free-tier backend is asleep, the frontend polls `GET /api/health` and displays a 25–50 second wake-up banner automatically.
+
+---
+
 ## API
 
-`POST /api/analyze`
+- `GET /api/health` — returns `{ ok: true, service: "BriefReady API", provider, uptimeSec }` for readiness and cold-start checks.
+- `POST /api/analyze` — accepts JSON text or `multipart/form-data` audio (`audio` file field).
 
 ```bash
 curl -X POST http://localhost:3001/api/analyze \
@@ -242,7 +281,7 @@ curl -X POST http://localhost:3001/api/analyze \
   -d '{"text":"Build a website with a gallery ASAP.","strategy":"local-only"}'
 ```
 
-For audio, send `multipart/form-data` with an `audio` file field. The response is a validated brief with findings, checklist, questions, contradictions, warnings and provider details.
+The response is a validated brief with findings, checklist, questions, contradictions, warnings and provider details.
 
 | Status | Meaning |
 | --- | --- |
@@ -261,7 +300,7 @@ client/    React app: pages, components, session context, export utilities
 server/    Express API, LLM adapters, analysis services, quote verification
 shared/    Zod schemas used by both client and server
 tests/     Unit, API and benchmark tests
-docs/      Benchmark scorecard and UI screenshot
+docs/      Benchmark scorecard, UI screenshot, and sample .docx/.pdf exports
 ```
 
 Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/client-answer` client view · `/benchmark` · `/login`
@@ -270,19 +309,33 @@ Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` eviden
 
 ## Known limitations
 
-- **Accounts are a browser-only demo.** They separate projects on one device. They are not secure authentication and do not sync between devices.
-- **Client replies queue into the review panel automatically only within the same browser** (and never confirm scope without human review). Across devices, the client copies the return link and sends it back.
-- **A matching quote proves the words exist, not that they were interpreted correctly.** Review every brief.
-- **The local analyzer is rule-based** and is weaker than a cloud model on unusual phrasing.
-- **Local speech-to-text is English only.**
-- **Clarification links are not encrypted.** Anyone with the link can read what it contains.
+- **Accounts are browser-local (`localStorage`).** Demo and registered accounts isolate projects per browser profile (`usr_*`), while guest projects stay only in tab memory and clear on reload. Nothing syncs across separate devices without exporting or copying links.
+- **Cross-device client replies require copying the return link or token.** Within the same browser, submitted answers queue automatically into **Pending Review**; across separate devices, the client copies the `#r=` return link or backup token back to their project lead.
+- **A matching quote proves the words exist, not that they were interpreted correctly.** Review every draft brief, pending answer, and change-request card manually.
+- **The local analyzer is rule-based** and handles common freelance/web/app scopes reliably, whereas cloud providers handle broader phrasing.
+- **Local speech-to-text is English only** (`Xenova/whisper-tiny.en`) and should be disabled via `DISABLE_LOCAL_WHISPER=true` on 512 MB RAM hosts.
+- **Clarification links are encoded in `#fragment` URLs, not encrypted.** Using `#s=` / `#r=` prevents server logs from capturing payloads, but anyone holding the URL can decode it.
 
 ## Roadmap
 
-- **Agency integrations:** Slack, Linear and Notion export, with opt-in encrypted sync
-- **Sign-off trail:** signed scope records and multi-stakeholder approvals
-- **Wider evaluation:** scheduled benchmarks across providers on 100+ industry scenarios
-- **Real authentication** and server-backed client replies
+- **Now (Shipped in Round 3 — Priority P0):**
+  - Local `ffmpeg-static` + Whisper audio transcription with `DISABLE_LOCAL_WHISPER` cloud fallback
+  - Multi-engine routing (`Local → Cloud`, `Cloud → Local`, `Local only`) with `/api/health` and cold-start indicator
+  - Human-gated **Pending Review** queue for client replies (`Confirm`, `Exclude`, `Keep open`), `#fragment` URL privacy, **Scope Lock & Change Request Check**, and Word/PDF exports (`docs/sample-confirmed-brief.*`)
+- **Next (Post-Hackathon Sprint — Priority P1):**
+  - Automated live-cloud benchmark runs across Gemini, OpenAI, and Anthropic side-by-side with the 43-case local matrix
+  - Encrypted, short-expiry cross-device reply relay (server database + token auth) so remote clients don't need to copy return links manually
+  - Live interactive browser E2E suite (Playwright) covering audio upload, client review decisions, and change-request workflows
+- **Later (Production Scale — Priority P2):**
+  - Multilingual Whisper models and custom domain rule packs beyond software/agency scopes
+  - Signed stakeholder scope approvals and direct Notion, Linear, and Slack exports
+  - Team workspaces with role-based permissions and audit logs
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
 
 ---
 

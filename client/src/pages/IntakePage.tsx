@@ -289,7 +289,7 @@ export function IntakePage() {
               className="rounded-[12px] border border-[#B45309]/25 bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#B45309]"
             >
               Backend server is on cold sleep and starting soon — waking it up in
-              the background (first wake-up takes 20 to 45 seconds).
+              the background (Render free-tier wake-up typically takes 25 to 50 seconds).
             </div>
           )}
           <section

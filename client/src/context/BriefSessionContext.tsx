@@ -406,7 +406,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
       controller.abort();
     }, 60000);
 
-    const healthUrl = API_BASE ? `${API_BASE}/` : "/";
+    const healthUrl = API_BASE ? `${API_BASE}/api/health` : "/api/health";
     fetch(healthUrl, { method: "GET", signal: controller.signal })
       .then(async (res) => {
         if (res.status < 500) {
