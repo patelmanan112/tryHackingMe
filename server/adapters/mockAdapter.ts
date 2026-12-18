@@ -396,10 +396,27 @@ const CONFIRMED_RULES: ConfirmedRule[] = [
   },
   {
     idKey: "budget_explicit",
-    pattern: /(\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*[kK])?|\b\d[\d,]*\s*(?:USD|EUR|GBP|INR)\b)/,
+    pattern:
+      /((?:under\s+|around\s+|up\s+to\s+|max(?:imum)?\s+)?(?:\$|₹)\s?\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s*[kKmM](?!\w)|\s+(?:lakh|lakhs|crore|crores)\b)?|(?:under\s+|around\s+|up\s+to\s+|max(?:imum)?\s+)?\b(?:Rs\.?|INR|USD|EUR|GBP)\s*\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s*[kKmM](?!\w)|\s+(?:lakh|lakhs|crore|crores)\b)?|(?:under\s+|around\s+|up\s+to\s+|max(?:imum)?\s+)?\b\d+(?:,\d+)*(?:\.\d{1,2})?(?:\s*[kKmM](?=\s|[,.;!?]|$))?\s*(?:USD|EUR|GBP|INR|dollars?|euros?|pounds?|rupees?|lakh|lakhs|crore|crores)\b)/i,
     category: "Budget",
     checklistTitle: (q) => `Align scope to stated budget (${q})`,
     explanation: (q) => `Client stated a specific budget figure: "${q}".`,
+  },
+  {
+    idKey: "content_ownership",
+    pattern:
+      /\b(?:(?:I|we|our\s+team|my\s+team|the\s+client|client)\s+(?:will|'ll|can|already)?\s*(?:provide|supply|send|share|write|prepare|handle|upload|give|deliver)\s+(?:all\s+|the\s+|our\s+|final\s+){0,2}(?:written\s+|product\s+|brand\s+)?(?:copy|copywriting|content|images|photos|photography|assets|text|media|logos?|branding|descriptions?|copy\s+and\s+photos)|(?:I|we)\s+(?:already\s+)?have\s+(?:the\s+|our\s+)?(?:copy|content|images|photos|assets|logos?|branding|brand\s+assets)|content\s+owned\s+by\s+[A-Za-z0-9 ]{2,30})\b/i,
+    category: "Content Ownership",
+    checklistTitle: (q) => `Include content (${q})`,
+    explanation: (q) => `Client explicitly confirmed content responsibility: "${q}".`,
+  },
+  {
+    idKey: "quantity_constraint",
+    pattern:
+      /\b\d+(?:\+|(?:\s*-\s*\d+))?\s+(?:pages?|products?|SKUs?|users?|seats?|screens?|views?|locations?|items?|listings?|members?)\b/i,
+    category: "Scope Constraint",
+    checklistTitle: (q) => `Support ${q.toLowerCase()} scope`,
+    explanation: (q) => `Client stated a concrete quantity constraint: "${q}".`,
   },
   {
     idKey: "date_explicit",
@@ -908,6 +925,8 @@ export class MockLlmAdapter implements LlmAdapter {
     }
 
     const hasContentOwnership =
+      matchedRuleKeys.has("content_ownership") ||
+      matchedCategories.has("Content Ownership") ||
       /\b(copy|content|images|photos|assets|we will provide|client will provide|stock photos|copywriting)\b/i.test(
         requestText
       );

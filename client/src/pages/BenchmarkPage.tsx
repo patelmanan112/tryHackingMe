@@ -46,7 +46,8 @@ export function BenchmarkPage() {
               {primary ? `${primary.totalCases}-Case` : "Automated"} Benchmark Scorecard
             </h1>
             <p className="mt-1.5 text-[14px] text-[#5E554A]">
-              Measures all 43 regression cases on the offline{" "}
+              Measures all {primary ? primary.totalCases : 51} regression cases on
+              the offline{" "}
               <strong className="font-medium text-[#1F1B16]">
                 Local Deterministic Analyzer
               </strong>{" "}

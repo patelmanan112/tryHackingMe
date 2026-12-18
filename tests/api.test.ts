@@ -959,4 +959,110 @@ describe("POST /api/analyze", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("extracts 50k INR budget, 'I will provide the photos' responsibility, and '20 products' quantity in local-only mode", async () => {
+    const app = createApp();
+    const res = await request(app).post("/api/analyze").send({
+      text: "I need an online store for my bakery with 20 products, Razorpay payments, delivered in 3 weeks, budget 50k INR. I will provide the photos. Make it simple and user friendly. No blog needed.",
+      strategy: "local-only",
+    });
+
+    expect(res.status).toBe(200);
+    const parsed = AnalyzedBriefSchema.parse(res.body);
+
+    const budgetConfirmed = parsed.findings.find(
+      (f) => f.status === "CONFIRMED" && f.category === "Budget"
+    );
+    expect(budgetConfirmed?.quotes).toContain("50k INR");
+
+    const ownershipConfirmed = parsed.findings.find(
+      (f) => f.status === "CONFIRMED" && /Content Ownership/i.test(f.category)
+    );
+    expect(ownershipConfirmed?.quotes).toContain("I will provide the photos");
+
+    const quantityConfirmed = parsed.findings.find(
+      (f) => f.status === "CONFIRMED" && /Scope Constraint/i.test(f.category)
+    );
+    expect(quantityConfirmed?.quotes).toContain("20 products");
+
+    expect(
+      parsed.findings.some(
+        (f) =>
+          f.status === "MISSING" &&
+          (f.category === "Budget" || f.category === "Content Ownership")
+      )
+    ).toBe(false);
+
+    expect(
+      parsed.findings.some(
+        (f) => f.status === "UNCLEAR" && f.quotes.some((q) => /simple/i.test(q))
+      )
+    ).toBe(true);
+
+    expect(
+      parsed.findings.some(
+        (f) => f.status === "CONFIRMED" && f.quotes.some((q) => /blog/i.test(q))
+      )
+    ).toBe(false);
+    expect(
+      parsed.checklist.some((c) => /blog/i.test(c.title))
+    ).toBe(false);
+  });
+
+  it("recognizes multi-currency budgets without stray trailing commas and confirms responsibility & quantities", async () => {
+    const app = createApp();
+
+    const commaRes = await request(app).post("/api/analyze").send({
+      text: "Build a mobile app, budget $500, delivered in 2 weeks.",
+      strategy: "local-only",
+    });
+    expect(commaRes.status).toBe(200);
+    const commaParsed = AnalyzedBriefSchema.parse(commaRes.body);
+    const budgetItem = commaParsed.checklist.find((c) => c.title.includes("$500"));
+    expect(budgetItem?.title).toContain("($500)");
+    expect(budgetItem?.title).not.toContain("($500,)");
+
+    for (const sample of [
+      "Website budget 500 USD",
+      "Website budget 50,000 rupees",
+      "Website budget Rs 50000",
+      "Website budget ₹50k",
+      "Website budget under 2 lakh",
+      "Website budget 5000 euros",
+    ]) {
+      const r = await request(app).post("/api/analyze").send({
+        text: sample,
+        strategy: "local-only",
+      });
+      expect(r.status).toBe(200);
+      const p = AnalyzedBriefSchema.parse(r.body);
+      expect(
+        p.findings.some((f) => f.status === "CONFIRMED" && f.category === "Budget")
+      ).toBe(true);
+    }
+
+    const extraRes = await request(app).post("/api/analyze").send({
+      text: "Build a portal with 5 pages, 12 screens, 100 users. We have the logo and my team will write the copy.",
+      strategy: "local-only",
+    });
+    expect(extraRes.status).toBe(200);
+    const extraParsed = AnalyzedBriefSchema.parse(extraRes.body);
+    const confirmedQuotes = extraParsed.findings
+      .filter((f) => f.status === "CONFIRMED")
+      .flatMap((f) => f.quotes);
+    expect(confirmedQuotes).toEqual(
+      expect.arrayContaining([
+        "5 pages",
+        "12 screens",
+        "100 users",
+        "We have the logo",
+        "my team will write the copy",
+      ])
+    );
+    expect(
+      extraParsed.findings.some(
+        (f) => f.status === "MISSING" && f.category === "Content Ownership"
+      )
+    ).toBe(false);
+  });
 });
