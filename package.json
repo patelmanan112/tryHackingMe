@@ -15,7 +15,8 @@
     "start": "node --max-old-space-size=320 server/boot.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "benchmark": "tsx scripts/runBenchmark.ts"
+    "benchmark": "tsx scripts/runBenchmark.ts",
+    "smoke:live": "tsx scripts/smokeLive.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
