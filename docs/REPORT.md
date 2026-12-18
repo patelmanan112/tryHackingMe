@@ -5,7 +5,6 @@ Team Code Crackers, TryHackingMe Hackathon
 - **Live Web App:** [https://code-cracker.vercel.app/](https://code-cracker.vercel.app/)
 - **Live API Backend:** [https://tryhackingme.onrender.com/](https://tryhackingme.onrender.com/)
 - **Repository:** [https://github.com/patelmanan112/tryHackingMe](https://github.com/patelmanan112/tryHackingMe) · **License:** [Apache-2.0](../LICENSE)
-- **Printable PDF:** [BriefReady_Round3_Final_Submission.pdf](BriefReady_Round3_Final_Submission.pdf)
 
 ## 1. Problem
 

@@ -7,7 +7,7 @@
 An evidence-backed scope studio for freelancers and small teams.
 Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-**[Live demo](https://code-cracker.vercel.app/)** · **[Round 3 report](docs/ROUND3_REPORT.md)** · **[Round 3 PDF](docs/BriefReady_Round3_Final_Submission.pdf)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Sample Word (.docx)](docs/sample-confirmed-brief.docx)** · **[Sample PDF](docs/sample-confirmed-brief.pdf)**
+**[Live demo](https://code-cracker.vercel.app/)** · **[Project report](docs/REPORT.md)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)**
 
 > Interactive 60–90s judge walkthrough: click **Demo account** on the live site to load a sample project, inspect quotes, queue client replies for human review, test Scope Lock + Change Request Check, and export Word/PDF. *(Optional: add a hosted 60–90s demo video/GIF URL here before final submission.)*
 
@@ -18,7 +18,7 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 </div>
 
 ## Documentation
-- [Project report](docs/REPORT.md) (plus [full Round 3 report](docs/ROUND3_REPORT.md) & [PDF](docs/BriefReady_Round3_Final_Submission.pdf))
+- [Project report](docs/REPORT.md) (plus [detailed Round 3 report](docs/ROUND3_REPORT.md))
 - [Privacy, security, accessibility and responsible design](docs/RESPONSIBLE_DESIGN.md)
 - [Testing evidence and changes](docs/TESTING_AND_CHANGES.md)
 - [User feedback](docs/USER_FEEDBACK.md)
@@ -335,7 +335,7 @@ client/    React app: pages, components, session context, export utilities
 server/    Express API, LLM adapters, analysis services, quote verification
 shared/    Zod schemas used by both client and server
 tests/     Unit, API and benchmark tests
-docs/      Round 3 report & PDF, benchmark scorecard, UI screenshot, sample .docx/.pdf exports
+docs/      Reports, responsible design, disclosures, benchmark scorecard, UI screenshot
 ```
 
 Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/client-answer` client view · `/benchmark` · `/login`

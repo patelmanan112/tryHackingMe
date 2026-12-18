@@ -3,7 +3,6 @@
 - **Live Web App:** [https://code-cracker.vercel.app/](https://code-cracker.vercel.app/) (Frontend on Vercel)
 - **Live API Backend:** [https://tryhackingme.onrender.com/](https://tryhackingme.onrender.com/) (Node/Express on Render)
 - **Repository:** [https://github.com/patelmanan112/tryHackingMe](https://github.com/patelmanan112/tryHackingMe) · **License:** [Apache-2.0](../LICENSE)
-- **Printable PDF:** [BriefReady_Round3_Final_Submission.pdf](BriefReady_Round3_Final_Submission.pdf)
 
 ---
 
