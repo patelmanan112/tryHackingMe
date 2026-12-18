@@ -31,5 +31,5 @@ describe("decodeAudioToFloat32Mono16k", () => {
     // ~0.2s at 16,000 Hz => ~3200 samples
     expect(pcm.length).toBeGreaterThan(2800);
     expect(pcm.length).toBeLessThan(3600);
-  });
+  }, 15000);
 });

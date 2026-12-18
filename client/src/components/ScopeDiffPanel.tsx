@@ -95,18 +95,42 @@ export function ScopeDiffPanel({
     setShowImport(false);
   };
 
+  const pickSampleAnswerForQuestion = (questionText: string): string => {
+    const q = questionText.toLowerCase();
+    if (/launch|deadline|date|timeline|milestone|asap|soon|month|week/.test(q)) {
+      return "Target launch is 2027-01-20 with Phase 1 MVP live first.";
+    }
+    if (/gallery|photo|image|lightbox|video|media volume/.test(q)) {
+      return "Include up to 24 portfolio photos across 3 filterable categories with a lightbox view, managed via CMS.";
+    }
+    if (/page|navigation|section|sitemap/.test(q)) {
+      return "Pages needed: Home, Gallery, Services, and Contact.";
+    }
+    if (/copy|content|logos|branding|images|supply|own/.test(q)) {
+      return "Client team will provide final written brand copy, logos, and product photos.";
+    }
+    if (/budget|pricing|fee|cost|range/.test(q)) {
+      return "Budget is fixed at $4,500 USD with domain already registered on Cloudflare.";
+    }
+    if (/booking|calendar|appointment|slot|callback|dispatch|hotline|call/.test(q)) {
+      return "Use a simple callback request form for v1 and dial our fixed 24/7 shop hotline for emergencies.";
+    }
+    if (/stripe|paypal|payment|billing|currency|subscription/.test(q)) {
+      return "Charge one-time Stripe Checkout payments in USD with automated email receipts.";
+    }
+    if (/login|auth|sso|role|permission|user account/.test(q)) {
+      return "Users sign in with email magic links; only Admin and Staff roles are needed.";
+    }
+    return "Confirmed for Phase 1 v1 scope and ready to include in deliverables.";
+  };
+
   const handleSampleClientReply = () => {
     setImportError(null);
-    const answers = brief.questions.slice(0, 3).map((q, idx) => ({
+    const answers = brief.questions.slice(0, 3).map((q) => ({
       questionId: q.id,
       findingId: q.findingId,
       question: q.question,
-      answer:
-        idx === 0
-          ? "Target launch is 2027-01-15 with Phase 1 MVP live first."
-          : idx === 1
-            ? "Client team will provide final brand copy, logos, and product photos."
-            : "Budget is fixed at $4,500 USD with domain already registered on Cloudflare.",
+      answer: pickSampleAnswerForQuestion(q.question),
     }));
 
     if (answers.length === 0) {

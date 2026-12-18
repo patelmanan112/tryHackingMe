@@ -267,4 +267,27 @@ describe("Project History & Follow-Up Thread", () => {
     );
     expect(budgetFinding?.status).toBe("CONFIRMED");
   });
+
+  it("preserves sourceType as audio after a text follow-up is added to an audio project", () => {
+    const audioInitial = createProjectHistoryEntry({
+      id: "proj_audio",
+      submittedText: "We need a 24-7 motorcycle repair website.",
+      rawMessageText: "We need a 24-7 motorcycle repair website.",
+      validated: makeAnalyzedBrief({ sourceType: "audio" }),
+      nowIso: "2026-12-18T03:00:00.000Z",
+    });
+
+    const textFollowUpAnalysis = makeAnalyzedBrief({ sourceType: "text" });
+    const updated = appendFollowUpToEntry({
+      entry: audioInitial,
+      newMessageText: "Launch date is July 1.",
+      newMessageSourceType: "text",
+      combinedSubmittedText:
+        "[Initial Call Transcript]\nWe need a 24-7 motorcycle repair website.\n\n[Follow-up #1]\nLaunch date is July 1.",
+      validated: textFollowUpAnalysis,
+    });
+
+    expect(updated.brief.sourceType).toBe("audio");
+    expect(updated.messages).toHaveLength(2);
+  });
 });

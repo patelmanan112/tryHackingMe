@@ -75,7 +75,7 @@ const CONFIRMED_RULES: ConfirmedRule[] = [
         `For the ${q.toLowerCase()}, should customers pick specific open time slots synced to your calendar with SMS/email confirmation, or submit a callback request?`,
       blockerLevel: "high",
       rationale: "Live slot scheduling vs. simple request submission strongly changes backend and calendar complexity.",
-      alreadySatisfiedBy: /\b(google\s+calendar|outlook|time\s*zone|cancellation|buffer|callback\s+only)\b/i,
+      alreadySatisfiedBy: /\b(google\s+calendar|outlook|time\s*zone|cancellation|buffer|callback\s+(?:only|request))\b/i,
     },
   },
   {
@@ -1053,17 +1053,21 @@ export class MockLlmAdapter implements LlmAdapter {
     ];
 
     const manualVerifications: ManualVerificationItem[] = [
+      ...(unclearCount > 0
+        ? [
+            {
+              id: "mv1",
+              kind: "verify" as const,
+              title: `Manually verify all ${unclearCount} UNCLEAR quote(s) against the raw client wording`,
+              rationale: "Ensure no ambiguous phrases are silently assumed in your estimate.",
+              relatedFindingId: findings.find((f) => f.status === "UNCLEAR")?.id,
+              completed: false,
+              origin: "extracted" as const,
+            },
+          ]
+        : []),
       {
-        id: "mv1",
-        kind: "verify",
-        title: `Manually verify all ${unclearCount} UNCLEAR quote(s) against the raw client wording`,
-        rationale: "Ensure no ambiguous phrases are silently assumed in your estimate.",
-        relatedFindingId: findings.find((f) => f.status === "UNCLEAR")?.id,
-        completed: false,
-        origin: "extracted",
-      },
-      {
-        id: "mv2",
+        id: unclearCount > 0 ? "mv2" : "mv1",
         kind: "action",
         title: `Confirm third-party hosting, licensing, and integration feasibility for this ${projectSubject}`,
         rationale: "Check platform limits and recurring costs before quoting fixed pricing.",

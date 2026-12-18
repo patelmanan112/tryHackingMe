@@ -447,4 +447,71 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
       expect.arrayContaining(["q1", "q4", "q5", "q6"])
     );
   });
+
+  it("truncates long clarified checklist items at word boundaries and clears resolved UNCLEAR manual verification", () => {
+    const baseBrief: EditableBriefState = {
+      ...sampleEditableBrief(),
+      manualVerifications: [
+        {
+          id: "mv1",
+          kind: "verify",
+          title: "Manually verify all 1 UNCLEAR quote(s) against the raw client wording",
+          rationale: "Confirm ambiguous terms directly.",
+          relatedFindingId: "f2",
+          completed: false,
+          origin: "extracted",
+        },
+        {
+          id: "mv2",
+          kind: "action",
+          title: "Confirm final asset handoff.",
+          rationale: "Need copy ownership.",
+          completed: false,
+          origin: "extracted",
+        },
+      ],
+      checklist: [
+        {
+          id: "c1",
+          title: "Build website",
+          findingIds: ["f1"],
+          origin: "extracted",
+          completed: false,
+        },
+      ],
+    };
+
+    const longAnswer =
+      "Use clean minimal branding, typography, layout rules, and register the domain with us on Cloudflare DNS once approved by legal";
+    const { nextBrief } = applyClarificationReplyToBrief({
+      prevBrief: baseBrief,
+      reply: {
+        v: 1,
+        projectTitle: baseBrief.projectTitle,
+        respondedAt: "2026-12-18T04:00:00.000Z",
+        answers: [
+          {
+            questionId: "q1",
+            findingId: "f2",
+            question: "What target date replaces ASAP?",
+            answer: longAnswer,
+          },
+        ],
+      },
+    });
+
+    const addedItem = nextBrief.checklist.find((item) => item.id !== "c1");
+    expect(addedItem).toBeDefined();
+    expect(addedItem!.title.endsWith("...")).toBe(true);
+    // Must not chop "Cloudflare" mid-word
+    expect(addedItem!.title).not.toMatch(/Cloud[a-z]*\.\.\.$/);
+    expect(addedItem!.title).toMatch(/\bon\.\.\.$/);
+    expect(addedItem!.title.length).toBeLessThanOrEqual(135);
+
+    // Since the sole UNCLEAR finding (f2) became CONFIRMED, the UNCLEAR verification item must be resolved
+    expect(nextBrief.manualVerifications[0]?.title).toBe(
+      "All previously UNCLEAR quotes have been clarified"
+    );
+    expect(nextBrief.manualVerifications[0]?.completed).toBe(true);
+  });
 });

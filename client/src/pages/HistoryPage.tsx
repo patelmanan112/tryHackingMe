@@ -242,7 +242,8 @@ export function HistoryPage() {
                     {counts.missingCount} Missing
                   </span>
                   <span className="text-[#7B7266]">
-                    · {entry.brief.questions.length} questions · {doneChecklist}/
+                    · {entry.brief.questions.length} question
+                    {entry.brief.questions.length === 1 ? "" : "s"} · {doneChecklist}/
                     {totalChecklist} deliverables checked
                   </span>
                 </div>

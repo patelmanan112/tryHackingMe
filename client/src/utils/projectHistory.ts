@@ -155,7 +155,13 @@ export function appendFollowUpToEntry(params: {
   const prevBrief = params.entry.brief;
   const nextBrief = briefStateFromAnalysis(params.validated);
 
-  // 1. Preserve user-edited title, summary, milestones, exclusions, and answeredQuestions
+  // 1. Preserve sourceType if thread originated from audio, plus user-edited title, summary, milestones, exclusions, and answeredQuestions
+  if (
+    prevBrief.sourceType === "audio" ||
+    params.entry.messages.some((m) => m.sourceType === "audio")
+  ) {
+    nextBrief.sourceType = "audio";
+  }
   if (prevBrief.titleEditedByUser) {
     nextBrief.projectTitle = prevBrief.projectTitle;
     nextBrief.titleEditedByUser = true;

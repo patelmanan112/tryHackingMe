@@ -700,6 +700,15 @@ export function classifyClarificationAnswer(
   return "uncertain";
 }
 
+function truncateAtWordBoundary(value: string, maxLength = 96): string {
+  const clean = value.trim().replace(/\s+/g, " ");
+  if (clean.length <= maxLength) return clean;
+  const sliced = clean.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const boundary = lastSpace >= Math.floor(maxLength * 0.5) ? sliced.slice(0, lastSpace) : sliced;
+  return `${boundary.replace(/[,:;.-]+$/, "")}...`;
+}
+
 export function applyClarificationReplyToBrief(params: {
   prevBrief: EditableBriefState;
   reply: ClientClarificationReply;
@@ -818,7 +827,7 @@ export function applyClarificationReplyToBrief(params: {
         c.findingIds.includes(f.id)
       );
       if (!alreadyHasChecklist) {
-        const title = `Confirm & implement ${f.category}: ${cleanAnswer.slice(0, 72)}`;
+        const title = `Confirm & implement ${f.category}: ${truncateAtWordBoundary(cleanAnswer, 96)}`;
         nextChecklist.push({
           id: `cc_${nextChecklist.length + 1}`,
           title,
@@ -897,7 +906,7 @@ export function applyClarificationReplyToBrief(params: {
       newStatus: "CONFIRMED",
       answer: cleanAnswer,
     });
-    const checkTitle = `Clarified requirement: ${cleanAnswer.slice(0, 72)}`;
+    const checkTitle = `Clarified requirement: ${truncateAtWordBoundary(cleanAnswer, 96)}`;
     nextChecklist.push({
       id: `cc_${nextChecklist.length + 1}`,
       title: checkTitle,
@@ -939,12 +948,29 @@ export function applyClarificationReplyToBrief(params: {
     });
   }
 
+  const remainingUnclearCount = nextFindings.filter((f) => f.status === "UNCLEAR").length;
+  const nextManualVerifications = prevBrief.manualVerifications.map((mv) => {
+    if (!/UNCLEAR quote\(s\)/i.test(mv.title)) return mv;
+    if (remainingUnclearCount === 0) {
+      return {
+        ...mv,
+        title: "All previously UNCLEAR quotes have been clarified",
+        completed: true,
+      };
+    }
+    return {
+      ...mv,
+      title: `Manually verify all ${remainingUnclearCount} UNCLEAR quote(s) against the raw client wording`,
+    };
+  });
+
   const nextBrief: EditableBriefState = {
     ...prevBrief,
     findings: nextFindings,
     checklist: nextChecklist,
     questions: remainingQuestions,
     exclusions: nextExclusions,
+    manualVerifications: nextManualVerifications,
     answeredQuestions: [
       ...(prevBrief.answeredQuestions ?? []),
       ...newAnsweredRecords,

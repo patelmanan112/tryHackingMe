@@ -53,7 +53,7 @@ export function AppHeader() {
               key={item.to}
               to={item.to}
               aria-current={item.active ? "page" : undefined}
-              className={`inline-flex h-9 items-center rounded-[8px] px-3 text-[14px] transition-colors duration-150 ${
+              className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[8px] px-3 text-[14px] transition-colors duration-150 ${
                 item.active
                   ? "bg-[#EFE9DF] font-medium text-[#1F1B16]"
                   : "font-normal text-[#5E554A] hover:bg-[#EFE9DF]/60 hover:text-[#1F1B16]"
@@ -64,8 +64,8 @@ export function AppHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 font-mono text-[12px] text-[#7B7266] lg:inline-flex">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden items-center gap-2 whitespace-nowrap font-mono text-[12px] text-[#7B7266] xl:inline-flex">
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
@@ -76,11 +76,11 @@ export function AppHeader() {
           </div>
 
           {currentUser ? (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <Link
                 to="/login"
                 title={`Signed in as ${currentUser.name} (${currentUser.email})`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[#166534]/25 bg-[#F0FDF4] px-2.5 text-[12px] font-medium text-[#166534]"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[#166534]/25 bg-[#F0FDF4] px-2.5 text-[12px] font-medium text-[#166534]"
               >
                 <UserCheck size={14} aria-hidden="true" />
                 <span className="hidden sm:inline">{currentUser.name}</span>
@@ -92,33 +92,33 @@ export function AppHeader() {
                 type="button"
                 onClick={logoutUser}
                 title="Log out"
-                className="btn-secondary inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[12px] font-medium text-[#5E554A]"
+                className="btn-secondary inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-medium text-[#5E554A]"
               >
                 <LogOut size={14} aria-hidden="true" />
                 <span className="hidden sm:inline">Log out</span>
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={loginDemoUser}
                 title="Instant one-click Demo Account with preloaded sample project"
-                className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#1D4ED8]/30 bg-[#EFF6FF] px-2.5 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#1D4ED8]/30 bg-[#EFF6FF] px-2.5 text-[12px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE]"
               >
                 <Sparkles size={13} aria-hidden="true" />
                 <span>Demo account</span>
               </button>
               <Link
                 to="/login"
-                className="btn-secondary inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[12px] font-medium"
+                className="btn-secondary inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-medium"
               >
                 <LogIn size={14} aria-hidden="true" />
                 <span>Log in</span>
               </Link>
               <Link
                 to="/register"
-                className="btn-primary inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[12px] font-medium"
+                className="btn-primary inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-medium"
               >
                 <UserPlus size={14} aria-hidden="true" />
                 <span className="hidden sm:inline">Register</span>

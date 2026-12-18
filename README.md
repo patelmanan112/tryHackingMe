@@ -110,8 +110,8 @@ Every brief is labelled *Draft · manual review required*, and edits by the team
 
 | Engine | Behaviour |
 | --- | --- |
-| **Local → Gemini** (default) | Runs the local analyzer first and escalates to Gemini if it cannot extract a clear scope |
-| **Gemini → Local** | Runs Gemini first and falls back to the local analyzer if Gemini fails |
+| **Local → Cloud** (default) | Runs the local analyzer first and escalates to the configured cloud provider (`gemini`, `openai`, or `anthropic`) when helpful |
+| **Cloud → Local** | Runs the configured cloud provider first and falls back to the local analyzer if it is unavailable or fails |
 | **Local only** | Makes no calls to an external AI provider |
 
 ### Analysis
@@ -155,7 +155,7 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 51 tests in 9 files
+npm test            # 63 tests in 9 files
 npm run typecheck
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
 ```
@@ -215,8 +215,8 @@ No API key is needed with the default `LLM_PROVIDER=mock`. The first local audio
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `mock` | `mock`, `gemini`, `openai` or `anthropic` |
-| `GEMINI_API_KEY` | empty | Needed for Gemini and for escalation |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | empty | Other providers |
+| `GEMINI_API_KEY` | empty | Needed when `LLM_PROVIDER=gemini` or for Gemini escalation |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | empty | Needed when `LLM_PROVIDER=openai` or `anthropic` |
 | `DISABLE_LOCAL_WHISPER` | `false` | Set `true` on low-memory hosts |
 | `TRUST_PROXY` | `0` | Number of trusted proxy hops for rate limiting (e.g. `1` behind Render/Nginx) |
 | `CORS_ORIGIN` | `*` | Allowed frontend origin |

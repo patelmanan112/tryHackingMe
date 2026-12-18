@@ -836,4 +836,20 @@ describe("POST /api/analyze", () => {
 
     warnSpy.mockRestore();
   });
+
+  it("recognizes 'simple callback request' for booking and omits '0 UNCLEAR quote(s)' verification item", async () => {
+    const app = createApp();
+    const res = await request(app).post("/api/analyze").send({
+      text: "Build a website with a booking form that uses a simple callback request. Launch by July 15, 2027, budget is $3000, and our team will provide all copy and photos.",
+      strategy: "local-only",
+    });
+
+    expect(res.status).toBe(200);
+    const verifications: string[] = res.body.manualVerifications ?? [];
+    expect(verifications.some((v) => /0 UNCLEAR quote\(s\)/i.test(v))).toBe(false);
+    const questions: Array<{ question: string }> = res.body.questions ?? [];
+    expect(
+      questions.some((q) => /simple callback request form or live calendar availability/i.test(q.question))
+    ).toBe(false);
+  });
 });
