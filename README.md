@@ -17,6 +17,14 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 
 </div>
 
+## Documentation
+- [Project report](docs/REPORT.md) (plus [full Round 3 report](docs/ROUND3_REPORT.md) & [PDF](docs/BriefReady_Round3_Final_Submission.pdf))
+- [Privacy, security, accessibility and responsible design](docs/RESPONSIBLE_DESIGN.md)
+- [Testing evidence and changes](docs/TESTING_AND_CHANGES.md)
+- [User feedback](docs/USER_FEEDBACK.md)
+- [AI and tools disclosure](docs/AI_DISCLOSURE.md)
+- [Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)
+
 ---
 
 ## Contents
@@ -184,24 +192,25 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 78 tests in 10 files
+npm test            # 81 tests in 10 files
 npm run typecheck
 npm run build
-npm run benchmark               # local + stress harness (43 cases)
-npm run benchmark -- --live-gemini  # adds live Gemini subset when GEMINI_API_KEY is set
+npm run benchmark                   # local + stress harness (51 cases)
+npm run benchmark -- --live-gemini  # adds live 8-case Gemini subset when GEMINI_API_KEY is set
+npm run smoke:live https://tryhackingme.onrender.com  # health + bakery analyze + 413 oversized smoke check
 ```
 
-The 43-case regression suite covers vague requests (11 cases, including false-flag checks on `"clean energy"`, `"pay by cash or card"`, and a rambling WhatsApp-style note), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (16 cases).
+The 51-case regression suite covers vague requests (17 cases, including INR/rupee/lakh/euro/USD budgets, `"I will provide the photos"`, `"20 products"`, `"clean energy"`, `"pay by cash or card"`, and WhatsApp-style notes), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (18 cases).
 
 | Suite measured | Cases passed | Unsupported confirmations | Checklist confirmed-only | Avg latency |
 | --- | --- | --- | --- | --- |
-| Local Analyzer + Whisper (Offline) | 43/43 | 0% | 100% | 2.22 ms |
-| Hallucination-Stress Verification Harness | 43/43 | 0% | 100% | 0.55 ms |
-| Google Gemini API (`--live-gemini` 8-case subset) | 8/8 | 0% | 100% | 25,611.94 ms |
+| Local Analyzer + Whisper (Offline) | 51/51 | 0% | 100% | 2.32 ms |
+| Hallucination-Stress Verification Harness | 51/51 | 0% | 100% | 0.56 ms |
+| Google Gemini API (`--live-gemini` 8-case subset) | 8/8 | 0% | 100% | 23,077.23 ms |
 
 The stress harness deliberately injects an invented requirement and checklist item into each response to prove the server quote verification layer strips ungrounded claims.
 
-**What this does and does not show:** these measured rows reflect the 43 offline regression cases and the 8-case live Google Gemini API subset run with `npm run benchmark -- --live-gemini`. OpenAI and Anthropic adapters are supported via `LLM_PROVIDER` and unit-tested, and are omitted from the measured scorecard table until run with live API keys.
+**What this does and does not show:** these measured rows reflect the 51 offline regression cases and the 8-case live Google Gemini API subset run with `npm run benchmark -- --live-gemini`. OpenAI and Anthropic adapters are supported via `LLM_PROVIDER` and unit-tested, and are omitted from the measured scorecard table until run with live API keys.
 
 ---
 
@@ -229,8 +238,8 @@ Before closing Round 3, we evaluated the live deployed product (`https://code-cr
 
 ## Accessibility and responsible design
 
-- **Semantics & keyboard navigation:** Across `client/src/`, UI components include 203 `aria-*` and `role` attributes, explicit `<label htmlFor>` pairings, semantic landmarks (`<main>`, `<header>`, `<nav>`), and `Ctrl+Enter` form submission from the brief intake textarea.
-- **Readability & non-color status cues:** High-contrast paper/ink palette (`#1F1B16` ink on `#FDFBF7` paper) pairs every finding state (`CONFIRMED`, `UNCLEAR`, `MISSING`, `EXCLUDED`) and verdict (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`) with explicit text badges and icons rather than color alone, with responsive desktop and mobile layouts (`390x844` verified with zero horizontal overflow).
+- **Semantics & keyboard navigation:** Across `client/src/`, UI components include 203 `aria-*` and `role` attributes, explicit `<label htmlFor>` pairings, semantic landmarks (`<main>`, `<header>`, `<nav>`), ARIA `tablist`/`tabpanel` semantics on `BriefEditor`, preserved `:focus-visible` `2px solid #1D4ED8` outlines, `Escape` closing on modal dialogs, `<MotionConfig reducedMotion="user">`, and `Ctrl+Enter` form submission from the brief intake textarea.
+- **Readability & non-color status cues:** High-contrast paper/ink palette (`#1F1B16` ink on `#FDFBF7` paper, with `#92400E` on `#FFFBEB`/`#FEF3C7` for `UNCLEAR`) pairs every finding state (`CONFIRMED`, `UNCLEAR`, `MISSING`, `EXCLUDED`) and verdict (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`) with explicit text badges and icons rather than color alone, with responsive desktop and mobile layouts (`390x844` verified with zero horizontal overflow). See [`docs/RESPONSIBLE_DESIGN.md`](docs/RESPONSIBLE_DESIGN.md).
 - **Human-in-the-loop oversight:** BriefReady enforces **Human Oversight** across every stage: drafts render clearly as **Draft · manual review required**, client clarification replies queue in **Pending Review** without auto-confirming findings, manual edits remain visibly labeled (`origin: "user"`), and post-quote change requests generate advisory `[price]` / `[time]` templates rather than inventing estimates.
 
 ---
@@ -283,14 +292,16 @@ NODE_ENV=production npm start
 
 ## Deploy
 
-The live submission splits the static frontend onto **Vercel** and the Express API onto **Render**:
+The live site uses Vercel (`https://code-cracker.vercel.app/`) for the static front end and Render (`https://tryhackingme.onrender.com`) for the API.
+`vercel.json` builds `client/dist` (`npm run build:client`) with SPA rewrites, while `VITE_API_BASE_URL` is set in the Vercel project environment variables and points to the Render URL.
+The Render host runs `npm start` (`node --max-old-space-size=320 server/boot.mjs`) with `TRUST_PROXY=1` and `DISABLE_LOCAL_WHISPER=true` because of its 512 MB memory limit, so audio on the live site uses a cloud transcription route (or fallback transcript). The offline Whisper path runs when you self-host (`>=1 GB RAM`) or run locally.
+The free Render tier sleeps when idle. The first request can take 25 to 50 seconds, and the app shows a wake-up banner while it polls `/api/health`.
 
-| Layer | Host & URL | Build / Start configuration |
-| --- | --- | --- |
-| Frontend | Vercel · `https://code-cracker.vercel.app/` | `vercel.json` builds `client/dist` via `npm run build:client` with SPA rewrites; `VITE_API_BASE_URL=https://tryhackingme.onrender.com` is set in **Vercel project environment variables** (not inside `vercel.json`) |
-| Backend | Render · `https://tryhackingme.onrender.com` | Starts via `npm start` (`node --max-old-space-size=320 server/boot.mjs`) with `NODE_ENV=production`, `TRUST_PROXY=1`, `CORS_ORIGIN=https://code-cracker.vercel.app`, and `DISABLE_LOCAL_WHISPER=true` on 512 MB instances (so uploaded audio routes through Gemini cloud transcription or fallback transcript rather than in-process Whisper) |
+Run the smoke check against the deployed or local API:
 
-When the Render free-tier backend is asleep, the frontend polls `GET /api/health` and displays a 25–50 second wake-up banner automatically.
+```bash
+npm run smoke:live https://tryhackingme.onrender.com
+```
 
 ---
 
@@ -342,18 +353,42 @@ Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` eviden
 
 ## Roadmap
 
-- **Now (Shipped in Round 3 — Priority P0):**
-  - Local `ffmpeg-static` + Whisper audio transcription with `DISABLE_LOCAL_WHISPER` cloud fallback
-  - Multi-engine routing (`Local → Cloud`, `Cloud → Local`, `Local only`) with `/api/health` and cold-start indicator
-  - Human-gated **Pending Review** queue for client replies (`Confirm`, `Exclude`, `Keep open`), `#fragment` URL privacy, **Scope Lock & Change Request Check**, and Word/PDF exports (`docs/sample-confirmed-brief.*`)
-- **Next (Post-Hackathon Sprint — Priority P1):**
-  - Automated live-cloud benchmark runs across Gemini, OpenAI, and Anthropic side-by-side with the 43-case local matrix
-  - Encrypted, short-expiry cross-device reply relay (server database + token auth) so remote clients don't need to copy return links manually
-  - Live interactive browser E2E suite (Playwright) covering audio upload, client review decisions, and change-request workflows
-- **Later (Production Scale — Priority P2):**
-  - Multilingual Whisper models and custom domain rule packs beyond software/agency scopes
-  - Signed stakeholder scope approvals and direct Notion, Linear, and Slack exports
-  - Team workspaces with role-based permissions and audit logs
+### Shipped (Round 3)
+- Audio intake with local Whisper and a cloud route for small hosts (`DISABLE_LOCAL_WHISPER=true`)
+- Engine routing (`Local → Cloud`, `Cloud → Local`, `Local only`) with source labels, Gemini `503` failover, and `/api/health` wake-up banner
+- Human-gated clarification loop, contradiction and risk detection, Scope Lock and change-request check
+- Word, PDF and Markdown export, lazy routes, and Rollup `manualChunks` (`83.07 kB` entry JS)
+- 51-case regression benchmark (+ 8-case live Gemini subset), 81 automated tests, live smoke script, and CI
+
+### Next (first month after the hackathon, priority P1)
+| Item | Why it matters | Done when |
+| --- | --- | --- |
+| Wider analyzer coverage: more currencies, units, responsibility phrases | Real messages use many formats | 100+ cases pass, including messages from real users |
+| Live cloud benchmark (Gemini, OpenAI, Anthropic) beside the local results | Today only the local suite (51) and an 8-case Gemini subset are measured | Scheduled run publishes a side-by-side table across all three cloud providers |
+| Encrypted short-expiry reply relay | Removes the copy-the-link step for remote clients | Client answers reach the owner on another device with token auth |
+| Browser end-to-end tests (Playwright) | Audio, review and change-request flows are tested mostly via unit/SSR/live manual runs | Core flows run automatically in CI |
+| Accessibility audit with a screen reader and an automated checker | Current claim is design intent, not audited | Findings fixed and results published in `docs/RESPONSIBLE_DESIGN.md` |
+
+### Later (priority P2)
+- Real accounts with server-backed projects and sync across devices
+- More languages: multilingual Whisper models, translated questions
+- Rule packs for other fields (marketing, events, construction)
+- Signed stakeholder approval of confirmed scope
+- Exports to Notion, Linear and Slack
+- Team workspaces with roles and audit logs
+
+### Risks and how we handle them
+| Risk | Handling |
+| --- | --- |
+| Rule-based analyzer misses unusual phrasing | Ask a question instead of assuming; grow the test set; offer cloud engines |
+| Cloud provider outages or quotas | Retry, secondary model failover, local fallback, and clear source labels |
+| Client data sent to a cloud provider | "Local only" mode and plain privacy text |
+| Over-trust in a draft brief | Manual-review label and human-gated confirmation |
+
+### How we will know it works
+Share of briefs where questions are sent, share of questions answered,
+scope changes caught before work began, and user-reported rework before
+and after use.
 
 ---
 
