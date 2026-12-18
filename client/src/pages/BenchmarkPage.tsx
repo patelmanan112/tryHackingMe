@@ -46,7 +46,7 @@ export function BenchmarkPage() {
               {primary ? `${primary.totalCases}-Case` : "Automated"} Benchmark Scorecard
             </h1>
             <p className="mt-1.5 text-[14px] text-[#5E554A]">
-              Measures the offline{" "}
+              Measures all 43 regression cases on the offline{" "}
               <strong className="font-medium text-[#1F1B16]">
                 Local Deterministic Analyzer
               </strong>{" "}
@@ -54,13 +54,18 @@ export function BenchmarkPage() {
               <strong className="font-medium text-[#1F1B16]">
                 Hallucination-Stress Verification Harness
               </strong>{" "}
-              across vague requests, cross-message contradictions, spoken call
-              transcripts, and prompt-injection payloads via{" "}
-              <code className="rounded bg-[#EFE9DF] px-1.5 py-0.5 font-mono text-[12px]">
+              (<code className="rounded bg-[#EFE9DF] px-1.5 py-0.5 font-mono text-[12px]">
                 npm run benchmark
               </code>
-              . Live cloud API rows (Gemini/OpenAI/Anthropic) are excluded from
-              this offline matrix unless run separately with API keys.
+              ), plus an 8-case{" "}
+              <strong className="font-medium text-[#1F1B16]">
+                Google Gemini API
+              </strong>{" "}
+              subset (<code className="rounded bg-[#EFE9DF] px-1.5 py-0.5 font-mono text-[12px]">
+                --live-gemini
+              </code>
+              ). OpenAI and Anthropic are supported at runtime and excluded from
+              this scorecard table.
             </p>
           </div>
           <Link

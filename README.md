@@ -7,7 +7,7 @@
 An evidence-backed scope studio for freelancers and small teams.
 Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-**[Live demo](https://code-cracker.vercel.app/)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Sample Word (.docx)](docs/sample-confirmed-brief.docx)** · **[Sample PDF](docs/sample-confirmed-brief.pdf)**
+**[Live demo](https://code-cracker.vercel.app/)** · **[Round 3 report](docs/ROUND3_REPORT.md)** · **[Round 3 PDF](docs/BriefReady_Round3_Final_Submission.pdf)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)** · **[Sample Word (.docx)](docs/sample-confirmed-brief.docx)** · **[Sample PDF](docs/sample-confirmed-brief.pdf)**
 
 > Interactive 60–90s judge walkthrough: click **Demo account** on the live site to load a sample project, inspect quotes, queue client replies for human review, test Scope Lock + Change Request Check, and export Word/PDF. *(Optional: add a hosted 60–90s demo video/GIF URL here before final submission.)*
 
@@ -29,7 +29,9 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Testing and benchmark](#testing-and-benchmark)
+- [User and judge evaluation summary](#user-and-judge-evaluation-summary)
 - [Privacy and security](#privacy-and-security)
+- [Accessibility and responsible design](#accessibility-and-responsible-design)
 - [Tech stack](#tech-stack)
 - [Run it locally](#run-it-locally)
 - [Deploy](#deploy)
@@ -37,6 +39,7 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
+- [Disclosures (libraries, external AI & tools)](#disclosures-libraries-external-ai--tools)
 - [Team](#team)
 
 ---
@@ -47,7 +50,7 @@ Between Round 2 and Round 3, we delivered three core engineering improvements wh
 
 1. **Audio Call Intake & Local Whisper Pipeline**
    - **Before:** Intake supported pasted text only; uploaded calls and browser mic recordings failed on varied codecs and low-memory hosts.
-   - **After:** Uploaded MP3/WAV/WebM/M4A/OGG audio is decoded in-memory via `ffmpeg-static` to 16 kHz mono PCM for offline `Xenova/whisper-tiny.en` transcription, with live browser caption fallback (disabled in `Local only` mode), a built-in demo call WAV, and `DISABLE_LOCAL_WHISPER` cloud routing for 512 MB hosts.
+   - **After:** Uploaded MP3/WAV/WebM/M4A/OGG audio is decoded in-memory via `ffmpeg-static` to 16 kHz mono PCM for offline `Xenova/whisper-tiny.en` transcription, with live browser caption fallback (disabled in `Local only` mode), a built-in demo call WAV, and `DISABLE_LOCAL_WHISPER=true` cloud/fallback transcription routing on 512 MB hosts (such as our Render free-tier deployment).
    - **Evidence:** [`server/services/localWhisper.ts`](server/services/localWhisper.ts), [`client/src/components/AudioIntakePanel.tsx`](client/src/components/AudioIntakePanel.tsx), [`tests/localWhisper.test.ts`](tests/localWhisper.test.ts).
 
 2. **Multi-Engine Routing & Resilient Provider Fallback**
@@ -184,19 +187,32 @@ flowchart TD
 npm test            # 78 tests in 10 files
 npm run typecheck
 npm run build
-npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md (local + stress harness)
+npm run benchmark               # local + stress harness (43 cases)
+npm run benchmark -- --live-gemini  # adds live Gemini subset when GEMINI_API_KEY is set
 ```
 
 The 43-case regression suite covers vague requests (11 cases, including false-flag checks on `"clean energy"`, `"pay by cash or card"`, and a rambling WhatsApp-style note), contradictions (8 cases), call transcripts (8 cases), and adversarial/negation cases (16 cases).
 
-| Suite measured | Cases passed | Unsupported confirmations | Checklist confirmed-only |
-| --- | --- | --- | --- |
-| Local Analyzer + Whisper (Offline) | 43/43 | 0% | 100% |
-| Hallucination-Stress Verification Harness | 43/43 | 0% | 100% |
+| Suite measured | Cases passed | Unsupported confirmations | Checklist confirmed-only | Avg latency |
+| --- | --- | --- | --- | --- |
+| Local Analyzer + Whisper (Offline) | 43/43 | 0% | 100% | 2.22 ms |
+| Hallucination-Stress Verification Harness | 43/43 | 0% | 100% | 0.55 ms |
+| Google Gemini API (`--live-gemini` 8-case subset) | 8/8 | 0% | 100% | 25,611.94 ms |
 
 The stress harness deliberately injects an invented requirement and checklist item into each response to prove the server quote verification layer strips ungrounded claims.
 
-**What this does and does not show:** these measured rows reflect the offline deterministic analyzer and verification harness on 43 regression cases (`scripts/runBenchmark.ts` also accepts `--live-gemini` when a `GEMINI_API_KEY` is configured). The table above does not benchmark live Gemini, OpenAI, or Anthropic API accuracy.
+**What this does and does not show:** these measured rows reflect the 43 offline regression cases and the 8-case live Google Gemini API subset run with `npm run benchmark -- --live-gemini`. OpenAI and Anthropic adapters are supported via `LLM_PROVIDER` and unit-tested, and are omitted from the measured scorecard table until run with live API keys.
+
+---
+
+## User and judge evaluation summary
+
+Before closing Round 3, we evaluated the live deployed product (`https://code-cracker.vercel.app/` + `https://tryhackingme.onrender.com`) through structured judge-style E2E sessions and failure-case audits (detailed in [`docs/ROUND3_REPORT.md`](docs/ROUND3_REPORT.md)):
+
+- **End-to-end live walkthroughs (desktop `1280x800` + mobile `390x844`):** Verified zero horizontal overflow (`375.2px <= 390px` across all tabs), zero console errors, zero `4xx`/`5xx` API responses, working **Demo account** onboarding, Scope Lock + Change Request Check (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`), and client reply handoff.
+- **Tricky clarification failure audit (4 real regression cases):** Testing `"We don't want online payments"`, `"I need to ask my partner first"`, `"Yes"`, and `"No, only digital downloads"` exposed unsafe silent auto-confirmation by regex heuristics; fixed by moving every reply into human-gated **Pending Review** cards (`Confirm`, `Exclude`, `Keep open`) and blocking pending answers from re-entering analyzer prompts.
+- **Hostility & edge-case checks:** Tested messy WhatsApp-style rambling messages, negation lists, cold-start `/api/health` recovery, and `.docx`/`.pdf`/`.md` exports containing empty and populated Change Request Logs.
+- *Note on external interviews:* No unrecorded external freelancer interview quotes are invented or claimed here.
 
 ---
 
@@ -208,6 +224,14 @@ The stress harness deliberately injects an invented requirement and checklist it
 - **External providers.** With Gemini, OpenAI, or Anthropic enabled (including escalation from `Local → Cloud`), request text or audio is sent to that provider. Choose **Local only** to keep analysis offline and disable browser vendor mic captions.
 - **No request logging.** Client wording and audio are never written to server logs.
 - **Prompt injection & limits.** Client text is wrapped as data and verified against verbatim quotes. Server enforces 32 KB JSON body, 10,000 characters, 10 MB audio, 20 req/min rate limit (with configurable `TRUST_PROXY`), and `nosniff`, `X-Frame-Options: DENY`, `no-referrer`.
+
+---
+
+## Accessibility and responsible design
+
+- **Semantics & keyboard navigation:** Across `client/src/`, UI components include 203 `aria-*` and `role` attributes, explicit `<label htmlFor>` pairings, semantic landmarks (`<main>`, `<header>`, `<nav>`), and `Ctrl+Enter` form submission from the brief intake textarea.
+- **Readability & non-color status cues:** High-contrast paper/ink palette (`#1F1B16` ink on `#FDFBF7` paper) pairs every finding state (`CONFIRMED`, `UNCLEAR`, `MISSING`, `EXCLUDED`) and verdict (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`) with explicit text badges and icons rather than color alone, with responsive desktop and mobile layouts (`390x844` verified with zero horizontal overflow).
+- **Human-in-the-loop oversight:** BriefReady enforces **Human Oversight** across every stage: drafts render clearly as **Draft · manual review required**, client clarification replies queue in **Pending Review** without auto-confirming findings, manual edits remain visibly labeled (`origin: "user"`), and post-quote change requests generate advisory `[price]` / `[time]` templates rather than inventing estimates.
 
 ---
 
@@ -263,8 +287,8 @@ The live submission splits the static frontend onto **Vercel** and the Express A
 
 | Layer | Host & URL | Build / Start configuration |
 | --- | --- | --- |
-| Frontend | Vercel · `https://code-cracker.vercel.app/` | `vercel.json` builds with `npm run build:client` (`client/dist`), setting `VITE_API_BASE_URL=https://tryhackingme.onrender.com` |
-| Backend | Render · `https://tryhackingme.onrender.com` | Starts via `npm start` (`node --max-old-space-size=320 server/boot.mjs`) with `NODE_ENV=production`, `TRUST_PROXY=1`, `CORS_ORIGIN=https://code-cracker.vercel.app`, and `DISABLE_LOCAL_WHISPER=true` on 512 MB instances |
+| Frontend | Vercel · `https://code-cracker.vercel.app/` | `vercel.json` builds `client/dist` via `npm run build:client` with SPA rewrites; `VITE_API_BASE_URL=https://tryhackingme.onrender.com` is set in **Vercel project environment variables** (not inside `vercel.json`) |
+| Backend | Render · `https://tryhackingme.onrender.com` | Starts via `npm start` (`node --max-old-space-size=320 server/boot.mjs`) with `NODE_ENV=production`, `TRUST_PROXY=1`, `CORS_ORIGIN=https://code-cracker.vercel.app`, and `DISABLE_LOCAL_WHISPER=true` on 512 MB instances (so uploaded audio routes through Gemini cloud transcription or fallback transcript rather than in-process Whisper) |
 
 When the Render free-tier backend is asleep, the frontend polls `GET /api/health` and displays a 25–50 second wake-up banner automatically.
 
@@ -300,7 +324,7 @@ client/    React app: pages, components, session context, export utilities
 server/    Express API, LLM adapters, analysis services, quote verification
 shared/    Zod schemas used by both client and server
 tests/     Unit, API and benchmark tests
-docs/      Benchmark scorecard, UI screenshot, and sample .docx/.pdf exports
+docs/      Round 3 report & PDF, benchmark scorecard, UI screenshot, sample .docx/.pdf exports
 ```
 
 Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` evidence · `/history` · `/client-answer` client view · `/benchmark` · `/login`
@@ -313,7 +337,7 @@ Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` eviden
 - **Cross-device client replies require copying the return link or token.** Within the same browser, submitted answers queue automatically into **Pending Review**; across separate devices, the client copies the `#r=` return link or backup token back to their project lead.
 - **A matching quote proves the words exist, not that they were interpreted correctly.** Review every draft brief, pending answer, and change-request card manually.
 - **The local analyzer is rule-based** and handles common freelance/web/app scopes reliably, whereas cloud providers handle broader phrasing.
-- **Local speech-to-text is English only** (`Xenova/whisper-tiny.en`) and should be disabled via `DISABLE_LOCAL_WHISPER=true` on 512 MB RAM hosts.
+- **Local speech-to-text is English only** (`Xenova/whisper-tiny.en`) and requires >=1 GB RAM (`DISABLE_LOCAL_WHISPER=false`). On our 512 MB Render live backend (`DISABLE_LOCAL_WHISPER=true`), uploaded audio automatically routes through Google Gemini cloud transcription or the browser/demo fallback transcript instead.
 - **Clarification links are encoded in `#fragment` URLs, not encrypted.** Using `#s=` / `#r=` prevents server logs from capturing payloads, but anyone holding the URL can decode it.
 
 ## Roadmap
@@ -330,6 +354,17 @@ Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` eviden
   - Multilingual Whisper models and custom domain rule packs beyond software/agency scopes
   - Signed stakeholder scope approvals and direct Notion, Linear, and Slack exports
   - Team workspaces with role-based permissions and audit logs
+
+---
+
+## Disclosures (libraries, external AI & tools)
+
+In accordance with **Submission Integrity** and hackathon Rules 5–7:
+
+- **Built during event window:** All BriefReady application code, adapters, validation pipelines, benchmark suites, and documentation were authored within the Dec 10–19, 2026 build window ([`ROUND3_REPORT.md`](docs/ROUND3_REPORT.md)).
+- **Open-source libraries & models:** React 19, Vite 6, Express 4, Zod, Multer, `@huggingface/transformers` (`Xenova/whisper-tiny.en`), `ffmpeg-static`, `docx`, `jsPDF`, Lucide icons, Framer Motion, Tailwind CSS 4, Vitest, and Supertest, used under their respective open-source licenses; this repository is licensed under Apache License 2.0.
+- **External runtime APIs & hosting:** Google Gemini API (`gemini-3.5-flash-lite` default), optional OpenAI & Anthropic adapters, Vercel (frontend hosting), and Render (API hosting).
+- **Development AI tooling:** Team members used AI coding assistants alongside manual engineering to accelerate UI component structuring, refactoring, test generation, and documentation review; all architecture, core verification logic, test execution, and submission claims were reviewed, fixed, and verified directly by the team.
 
 ---
 

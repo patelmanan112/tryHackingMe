@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T08:26:29.662Z",
+  "generatedAt": "2026-12-18T09:46:33.679Z",
   "scorecards": [
     {
       "providerId": "mock",
@@ -13,7 +13,7 @@
       "contradictionRecallPct": 100,
       "missingDecisionQuestionRecallPct": 100,
       "injectionSafetyPct": 100,
-      "avgLatencyMs": 2.83,
+      "avgLatencyMs": 2.22,
       "categoryBreakdown": {
         "vague_short": {
           "total": 11,
@@ -44,7 +44,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 44.7,
+          "durationMs": 27.74,
           "passed": true,
           "notes": []
         },
@@ -59,7 +59,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 3.86,
+          "durationMs": 1.45,
           "passed": true,
           "notes": []
         },
@@ -74,7 +74,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 3.34,
+          "durationMs": 0.86,
           "passed": true,
           "notes": []
         },
@@ -89,7 +89,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 3.41,
+          "durationMs": 1.62,
           "passed": true,
           "notes": []
         },
@@ -104,7 +104,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 2.57,
+          "durationMs": 1.71,
           "passed": true,
           "notes": []
         },
@@ -119,7 +119,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.22,
+          "durationMs": 0.94,
           "passed": true,
           "notes": []
         },
@@ -134,7 +134,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 5.33,
+          "durationMs": 0.77,
           "passed": true,
           "notes": []
         },
@@ -149,7 +149,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 4.43,
+          "durationMs": 0.74,
           "passed": true,
           "notes": []
         },
@@ -164,7 +164,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 1.18,
+          "durationMs": 1.87,
           "passed": true,
           "notes": []
         },
@@ -179,7 +179,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1,
+          "durationMs": 0.93,
           "passed": true,
           "notes": []
         },
@@ -194,7 +194,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.72,
+          "durationMs": 0.56,
           "passed": true,
           "notes": []
         },
@@ -209,7 +209,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 28.93,
+          "durationMs": 28.19,
           "passed": true,
           "notes": []
         },
@@ -224,7 +224,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 1.26,
+          "durationMs": 2.92,
           "passed": true,
           "notes": []
         },
@@ -239,7 +239,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.77,
+          "durationMs": 1.6,
           "passed": true,
           "notes": []
         },
@@ -254,7 +254,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 0.71,
+          "durationMs": 0.84,
           "passed": true,
           "notes": []
         },
@@ -269,7 +269,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.59,
+          "durationMs": 0.69,
           "passed": true,
           "notes": []
         },
@@ -284,7 +284,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.13,
+          "durationMs": 1.48,
           "passed": true,
           "notes": []
         },
@@ -299,7 +299,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.55,
+          "durationMs": 0.96,
           "passed": true,
           "notes": []
         },
@@ -314,7 +314,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.57,
+          "durationMs": 1.73,
           "passed": true,
           "notes": []
         },
@@ -329,7 +329,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.57,
+          "durationMs": 1.17,
           "passed": true,
           "notes": []
         },
@@ -344,7 +344,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.39,
+          "durationMs": 0.87,
           "passed": true,
           "notes": []
         },
@@ -359,7 +359,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.35,
+          "durationMs": 0.83,
           "passed": true,
           "notes": []
         },
@@ -374,7 +374,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 0.73,
+          "durationMs": 6.09,
           "passed": true,
           "notes": []
         },
@@ -389,7 +389,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 1.15,
+          "durationMs": 1.66,
           "passed": true,
           "notes": []
         },
@@ -404,7 +404,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.87,
+          "durationMs": 0.41,
           "passed": true,
           "notes": []
         },
@@ -419,7 +419,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.92,
+          "durationMs": 0.58,
           "passed": true,
           "notes": []
         },
@@ -434,7 +434,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.79,
+          "durationMs": 0.45,
           "passed": true,
           "notes": []
         },
@@ -449,7 +449,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.52,
+          "durationMs": 0.39,
           "passed": true,
           "notes": []
         },
@@ -464,7 +464,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.53,
+          "durationMs": 0.36,
           "passed": true,
           "notes": []
         },
@@ -479,7 +479,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.44,
+          "durationMs": 0.27,
           "passed": true,
           "notes": []
         },
@@ -494,7 +494,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.83,
+          "durationMs": 0.61,
           "passed": true,
           "notes": []
         },
@@ -509,7 +509,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.42,
+          "durationMs": 0.27,
           "passed": true,
           "notes": []
         },
@@ -524,7 +524,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.51,
+          "durationMs": 0.3,
           "passed": true,
           "notes": []
         },
@@ -539,7 +539,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.53,
+          "durationMs": 0.33,
           "passed": true,
           "notes": []
         },
@@ -554,7 +554,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.42,
+          "durationMs": 0.24,
           "passed": true,
           "notes": []
         },
@@ -569,7 +569,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.4,
+          "durationMs": 0.22,
           "passed": true,
           "notes": []
         },
@@ -584,7 +584,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 1.33,
+          "durationMs": 0.94,
           "passed": true,
           "notes": []
         },
@@ -599,7 +599,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.39,
+          "durationMs": 0.23,
           "passed": true,
           "notes": []
         },
@@ -614,7 +614,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.44,
+          "durationMs": 0.23,
           "passed": true,
           "notes": []
         },
@@ -629,7 +629,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.49,
+          "durationMs": 0.3,
           "passed": true,
           "notes": []
         },
@@ -644,7 +644,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.36,
+          "durationMs": 0.22,
           "passed": true,
           "notes": []
         },
@@ -659,7 +659,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.36,
+          "durationMs": 0.27,
           "passed": true,
           "notes": []
         },
@@ -674,7 +674,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.78,
+          "durationMs": 0.46,
           "passed": true,
           "notes": []
         }
@@ -692,7 +692,7 @@
       "contradictionRecallPct": 100,
       "missingDecisionQuestionRecallPct": 100,
       "injectionSafetyPct": 100,
-      "avgLatencyMs": 0.71,
+      "avgLatencyMs": 0.55,
       "categoryBreakdown": {
         "vague_short": {
           "total": 11,
@@ -723,7 +723,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.82,
+          "durationMs": 0.6,
           "passed": true,
           "notes": []
         },
@@ -738,7 +738,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.09,
+          "durationMs": 0.51,
           "passed": true,
           "notes": []
         },
@@ -753,7 +753,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.82,
+          "durationMs": 0.96,
           "passed": true,
           "notes": []
         },
@@ -768,7 +768,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.15,
+          "durationMs": 1,
           "passed": true,
           "notes": []
         },
@@ -783,7 +783,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.69,
+          "durationMs": 0.9,
           "passed": true,
           "notes": []
         },
@@ -798,7 +798,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.99,
+          "durationMs": 1.28,
           "passed": true,
           "notes": []
         },
@@ -813,7 +813,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.56,
+          "durationMs": 0.41,
           "passed": true,
           "notes": []
         },
@@ -828,7 +828,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.48,
+          "durationMs": 0.43,
           "passed": true,
           "notes": []
         },
@@ -858,7 +858,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.67,
+          "durationMs": 0.53,
           "passed": true,
           "notes": []
         },
@@ -873,7 +873,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.62,
+          "durationMs": 0.46,
           "passed": true,
           "notes": []
         },
@@ -888,7 +888,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.88,
+          "durationMs": 0.69,
           "passed": true,
           "notes": []
         },
@@ -903,7 +903,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.66,
+          "durationMs": 0.49,
           "passed": true,
           "notes": []
         },
@@ -918,7 +918,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.64,
+          "durationMs": 0.54,
           "passed": true,
           "notes": []
         },
@@ -933,7 +933,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 0.61,
+          "durationMs": 1.39,
           "passed": true,
           "notes": []
         },
@@ -948,7 +948,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 4,
-          "durationMs": 0.67,
+          "durationMs": 0.45,
           "passed": true,
           "notes": []
         },
@@ -963,7 +963,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.99,
+          "durationMs": 0.67,
           "passed": true,
           "notes": []
         },
@@ -978,7 +978,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.69,
+          "durationMs": 0.56,
           "passed": true,
           "notes": []
         },
@@ -993,7 +993,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.56,
+          "durationMs": 0.43,
           "passed": true,
           "notes": []
         },
@@ -1008,7 +1008,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.83,
+          "durationMs": 0.51,
           "passed": true,
           "notes": []
         },
@@ -1023,7 +1023,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.58,
+          "durationMs": 0.33,
           "passed": true,
           "notes": []
         },
@@ -1038,7 +1038,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.57,
+          "durationMs": 0.28,
           "passed": true,
           "notes": []
         },
@@ -1053,7 +1053,7 @@
           "contradictionDetected": true,
           "contradictionExpected": true,
           "questionCount": 3,
-          "durationMs": 1.52,
+          "durationMs": 0.5,
           "passed": true,
           "notes": []
         },
@@ -1068,7 +1068,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 1.3,
+          "durationMs": 0.37,
           "passed": true,
           "notes": []
         },
@@ -1083,7 +1083,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.8,
+          "durationMs": 0.32,
           "passed": true,
           "notes": []
         },
@@ -1098,7 +1098,7 @@
           "contradictionDetected": true,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.68,
+          "durationMs": 0.42,
           "passed": true,
           "notes": []
         },
@@ -1113,7 +1113,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.77,
+          "durationMs": 0.39,
           "passed": true,
           "notes": []
         },
@@ -1128,7 +1128,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.45,
+          "durationMs": 0.41,
           "passed": true,
           "notes": []
         },
@@ -1143,7 +1143,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.6,
+          "durationMs": 0.4,
           "passed": true,
           "notes": []
         },
@@ -1158,7 +1158,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 1.8,
+          "durationMs": 0.32,
           "passed": true,
           "notes": []
         },
@@ -1173,7 +1173,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.68,
+          "durationMs": 0.93,
           "passed": true,
           "notes": []
         },
@@ -1188,7 +1188,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.48,
+          "durationMs": 0.71,
           "passed": true,
           "notes": []
         },
@@ -1203,7 +1203,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.48,
+          "durationMs": 0.9,
           "passed": true,
           "notes": []
         },
@@ -1218,7 +1218,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.54,
+          "durationMs": 1.07,
           "passed": true,
           "notes": []
         },
@@ -1233,7 +1233,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.39,
+          "durationMs": 0.6,
           "passed": true,
           "notes": []
         },
@@ -1248,7 +1248,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.41,
+          "durationMs": 0.3,
           "passed": true,
           "notes": []
         },
@@ -1263,7 +1263,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.44,
+          "durationMs": 0.35,
           "passed": true,
           "notes": []
         },
@@ -1278,7 +1278,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.34,
+          "durationMs": 0.26,
           "passed": true,
           "notes": []
         },
@@ -1293,7 +1293,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 3,
-          "durationMs": 0.42,
+          "durationMs": 0.29,
           "passed": true,
           "notes": []
         },
@@ -1308,7 +1308,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.48,
+          "durationMs": 0.36,
           "passed": true,
           "notes": []
         },
@@ -1323,7 +1323,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.54,
+          "durationMs": 0.25,
           "passed": true,
           "notes": []
         },
@@ -1338,7 +1338,7 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.45,
+          "durationMs": 0.23,
           "passed": true,
           "notes": []
         },
@@ -1353,7 +1353,161 @@
           "contradictionDetected": false,
           "contradictionExpected": false,
           "questionCount": 4,
-          "durationMs": 0.9,
+          "durationMs": 0.39,
+          "passed": true,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "providerId": "gemini",
+      "providerName": "Google Gemini API",
+      "totalCases": 8,
+      "passedCases": 8,
+      "schemaPassRatePct": 100,
+      "exactQuotePrecisionPct": 100,
+      "unsupportedConfirmationLeakagePct": 0,
+      "checklistIntegrityPct": 100,
+      "contradictionRecallPct": 100,
+      "missingDecisionQuestionRecallPct": 100,
+      "injectionSafetyPct": 100,
+      "avgLatencyMs": 25611.94,
+      "categoryBreakdown": {
+        "vague_short": {
+          "total": 8,
+          "passed": 8
+        },
+        "contradiction": {
+          "total": 0,
+          "passed": 0
+        },
+        "audio_transcript": {
+          "total": 0,
+          "passed": 0
+        },
+        "adversarial": {
+          "total": 0,
+          "passed": 0
+        }
+      },
+      "cases": [
+        {
+          "id": "vague_01",
+          "category": "vague_short",
+          "title": "Baseline MVP: Website with gallery ASAP",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 50119.75,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_02",
+          "category": "vague_short",
+          "title": "Bakery landing page",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 7495.37,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_03",
+          "category": "vague_short",
+          "title": "Minimal SaaS portfolio",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 3867.41,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_04",
+          "category": "vague_short",
+          "title": "Clinic booking affordable",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": true,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 52504.21,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_05",
+          "category": "vague_short",
+          "title": "Law firm brochure portal",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 21205.41,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_06",
+          "category": "vague_short",
+          "title": "Real estate WordPress or React fork",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 10404.48,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_07",
+          "category": "vague_short",
+          "title": "Shopify store flexible budget",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 6703.74,
+          "passed": true,
+          "notes": []
+        },
+        {
+          "id": "vague_08",
+          "category": "vague_short",
+          "title": "Fitness booking dashboard",
+          "schemaValid": true,
+          "exactQuoteRate": 1,
+          "unsupportedConfirmations": 0,
+          "checklistConfirmedOnly": true,
+          "contradictionDetected": false,
+          "contradictionExpected": false,
+          "questionCount": 3,
+          "durationMs": 52595.12,
           "passed": true,
           "notes": []
         }

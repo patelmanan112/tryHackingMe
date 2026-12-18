@@ -4,4 +4,5 @@ client/dist/
 dist-server/
 docs/*.pdf
 !docs/sample-confirmed-brief.pdf
+!docs/BriefReady_Round3_Final_Submission.pdf
 .DS_Store
