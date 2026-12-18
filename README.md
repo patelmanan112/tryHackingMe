@@ -74,7 +74,7 @@ Open **[code-cracker.vercel.app](https://code-cracker.vercel.app/)**.
    - Questions about the deadline, payments and healthcare compliance come first.
    - A risk flag notes the tight budget against custom booking features.
 4. Click a finding to see its quote highlighted in the original message.
-5. In the scope diff panel, use **Auto-Fill Sample** to simulate a client reply and watch the brief move from v1 to v2.
+5. In the scope diff panel, use **Auto-Fill Sample** to queue simulated client answers, then click **Confirm**, **Exclude**, or **Keep open** on each review card before the brief moves from v1 to v2.
 6. Export the confirmed scope as Word, PDF or Markdown.
 
 > The results in step 3 come from the local analyzer. If a request is escalated to Gemini, wording and categories may differ.
@@ -128,8 +128,8 @@ Every brief is labelled *Draft · manual review required*, and edits by the team
 
 ### Client handoff
 - Clarification link where the client answers questions and leaves a rating
-- Replies import into the project and produce a **v1 → v2 scope diff**
-- Export to `.docx`, `.pdf`, `.md` or clipboard, including shareable client notes
+- Replies queue into a **Pending Review** checklist with suggestion hints (`Confirm`, `Exclude`, `Keep open`) so nothing is confirmed or excluded automatically without human review
+- Export to `.docx`, `.pdf`, `.md` or clipboard, including shareable client notes (pending answers are excluded until reviewed)
 
 ---
 
@@ -155,7 +155,7 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 63 tests in 9 files
+npm test            # 67 tests in 9 files
 npm run typecheck
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
 ```
@@ -270,7 +270,7 @@ Main pages: `/` intake · `/project/:id` brief · `/project/:id/evidence` eviden
 ## Known limitations
 
 - **Accounts are a browser-only demo.** They separate projects on one device. They are not secure authentication and do not sync between devices.
-- **Client replies sync automatically only within the same browser.** Across devices, the client copies the return link and sends it back.
+- **Client replies queue into the review panel automatically only within the same browser** (and never confirm scope without human review). Across devices, the client copies the return link and sends it back.
 - **A matching quote proves the words exist, not that they were interpreted correctly.** Review every brief.
 - **The local analyzer is rule-based** and is weaker than a cloud model on unusual phrasing.
 - **Local speech-to-text is English only.**

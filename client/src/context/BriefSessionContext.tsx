@@ -29,11 +29,13 @@ import {
   CLARIFY_CHANNEL_NAME,
   PENDING_FEEDBACK_PREFIX,
   PENDING_REPLY_PREFIX,
-  applyClarificationReplyToBrief,
+  applyClarificationDecisionToBrief,
   clearAllClarificationSnapshots,
   formatClientReplyForDisplay,
   parseClarificationReplyFlexible,
+  queueClarificationReplyToBrief,
   removeClarificationSnapshotForProject,
+  type AnswerReviewDecision,
   type ClientClarificationReply,
   type ClientFeedbackEntry,
 } from "../utils/clarificationLink.js";
@@ -104,7 +106,13 @@ interface BriefSessionContextValue {
   importClarificationReply: (
     projectId: string,
     rawOrReply: string | ClientClarificationReply
-  ) => { ok: boolean; error?: string };
+  ) => { ok: boolean; error?: string; queuedCount?: number };
+  decidePendingClarificationAnswer: (
+    projectId: string,
+    reviewItemId: string,
+    decision: AnswerReviewDecision,
+    confirmedWording?: string
+  ) => void;
   deleteProject: (projectId: string) => void;
   clearHistory: () => void;
 }
@@ -218,11 +226,13 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         if (!hasContent) return prev;
 
         const now = new Date().toISOString();
-        const { nextBrief, diff, replyMessageText } = applyClarificationReplyToBrief({
-          prevBrief: target.brief,
-          reply,
-          nowIso: now,
-        });
+        const { nextBrief, addedCount, replyMessageText } =
+          queueClarificationReplyToBrief({
+            prevBrief: target.brief,
+            reply,
+            nowIso: now,
+          });
+        if (addedCount === 0 && !reply.extraNotes?.trim()) return prev;
         const displayReplyText = formatClientReplyForDisplay(reply);
 
         const msgIndex = target.messages.length;
@@ -231,7 +241,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
               ...target.messages,
               {
                 id: `msg_${msgIndex + 1}`,
-                label: "Client Clarification",
+                label: "Client Clarification (Pending Review)",
                 sourceType: "text" as const,
                 text: replyMessageText,
                 displayText: displayReplyText,
@@ -253,7 +263,6 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
                 submittedText: combinedText,
                 messages: nextMessages,
                 brief: nextBrief,
-                scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
                 appliedReplyIds: [...(entry.appliedReplyIds ?? []), key],
               }
             : entry
@@ -585,7 +594,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
   const importClarificationReply = (
     projectId: string,
     rawOrReply: string | ClientClarificationReply
-  ): { ok: boolean; error?: string } => {
+  ): { ok: boolean; error?: string; queuedCount?: number } => {
     const target = history.find((item) => item.id === projectId);
     if (!target) {
       return { ok: false, error: "Project not found in current session." };
@@ -610,7 +619,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     const replyKey =
       parsed.replyId ?? `${parsed.respondedAt}_${parsed.clientName ?? ""}`;
     if (target.appliedReplyIds?.includes(replyKey)) {
-      return { ok: true };
+      return { ok: true, queuedCount: 0 };
     }
 
     const nonEmptyCount = parsed.answers.filter((a) => a.answer.trim().length > 0).length;
@@ -622,28 +631,30 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     }
 
     const now = new Date().toISOString();
-    const { nextBrief, diff, replyMessageText } = applyClarificationReplyToBrief({
-      prevBrief: target.brief,
-      reply: parsed,
-      nowIso: now,
-    });
+    const { nextBrief, addedCount, replyMessageText } =
+      queueClarificationReplyToBrief({
+        prevBrief: target.brief,
+        reply: parsed,
+        nowIso: now,
+      });
     const displayReplyText = formatClientReplyForDisplay(parsed);
 
     const msgIndex = target.messages.length;
-    const nextMessages = replyMessageText
-      ? [
-          ...target.messages,
-          {
-            id: `msg_${msgIndex + 1}`,
-            label: "Client Clarification",
-            sourceType: "text" as const,
-            text: replyMessageText,
-            displayText: displayReplyText,
-            timestamp: now,
-            ...countStatuses(nextBrief),
-          },
-        ]
-      : target.messages;
+    const nextMessages =
+      addedCount > 0 && replyMessageText
+        ? [
+            ...target.messages,
+            {
+              id: `msg_${msgIndex + 1}`,
+              label: "Client Clarification (Pending Review)",
+              sourceType: "text" as const,
+              text: replyMessageText,
+              displayText: displayReplyText,
+              timestamp: now,
+              ...countStatuses(nextBrief),
+            },
+          ]
+        : target.messages;
 
     const combinedText = composeProjectThreadText(
       nextMessages.map((m) => ({ label: m.label, text: m.text }))
@@ -658,13 +669,52 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
               submittedText: combinedText,
               messages: nextMessages,
               brief: nextBrief,
-              scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
               appliedReplyIds: [...(entry.appliedReplyIds ?? []), replyKey],
             }
           : entry
       )
     );
-    return { ok: true };
+    return { ok: true, queuedCount: addedCount };
+  };
+
+  const decidePendingClarificationAnswer = (
+    projectId: string,
+    reviewItemId: string,
+    decision: AnswerReviewDecision,
+    confirmedWording?: string
+  ) => {
+    const now = new Date().toISOString();
+    setHistory((prev) =>
+      prev.map((entry) => {
+        if (entry.id !== projectId) return entry;
+        const exists = (entry.brief.pendingAnswerReviews ?? []).some(
+          (item) => item.id === reviewItemId
+        );
+        if (!exists) return entry;
+
+        const { nextBrief, diff } = applyClarificationDecisionToBrief({
+          prevBrief: entry.brief,
+          reviewItemId,
+          decision,
+          confirmedWording,
+          nowIso: now,
+        });
+
+        const updatedMessages = entry.messages.map((m, idx) =>
+          idx === entry.messages.length - 1
+            ? { ...m, ...countStatuses(nextBrief) }
+            : m
+        );
+
+        return {
+          ...entry,
+          updatedAt: now,
+          messages: updatedMessages,
+          brief: nextBrief,
+          scopeDiffs: [...(entry.scopeDiffs ?? []), diff],
+        };
+      })
+    );
   };
 
   const deleteProject = (projectId: string) => {
@@ -747,6 +797,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         addFollowUpMessage,
         updateProjectBrief,
         importClarificationReply,
+        decidePendingClarificationAnswer,
         deleteProject,
         clearHistory,
       }}
