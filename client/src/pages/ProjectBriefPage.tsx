@@ -32,6 +32,7 @@ export function ProjectBriefPage() {
     setActiveProjectId,
     updateProjectBrief,
     importClarificationReply,
+    decidePendingClarificationAnswer,
     addFollowUpMessage,
   } = useBriefSession();
   const [copiedReplyToken, setCopiedReplyToken] = useState(false);
@@ -164,6 +165,9 @@ export function ProjectBriefPage() {
   const confirmedCount = brief.findings.filter((f) => f.status === "CONFIRMED").length;
   const unclearCount = brief.findings.filter((f) => f.status === "UNCLEAR").length;
   const missingCount = brief.findings.filter((f) => f.status === "MISSING").length;
+  const pendingReviewCount = (brief.pendingAnswerReviews ?? []).filter(
+    (item) => item.status === "pending"
+  ).length;
 
   return (
     <div className="space-y-4">
@@ -171,6 +175,7 @@ export function ProjectBriefPage() {
         findings={brief.findings}
         provider={entry.provider ?? provider}
         questionCount={brief.questions.length}
+        pendingReviewCount={pendingReviewCount}
       />
 
       {warnings.length > 0 && (
@@ -227,6 +232,14 @@ export function ProjectBriefPage() {
             canPersistSnapshot={Boolean(currentUser)}
             onImportReply={(rawOrReply) =>
               importClarificationReply(entry.id, rawOrReply)
+            }
+            onDecidePendingAnswer={(reviewItemId, decision, confirmedWording) =>
+              decidePendingClarificationAnswer(
+                entry.id,
+                reviewItemId,
+                decision,
+                confirmedWording
+              )
             }
           />
 

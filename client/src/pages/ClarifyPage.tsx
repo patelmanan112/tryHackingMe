@@ -510,7 +510,7 @@ export function ClarifyPage() {
             Questions to confirm before kickoff
           </h2>
           <p className="mt-1 text-[13px] text-[#5E554A]">
-            Fill in your answers below and submit to confirm your project scope.
+            Fill in your answers below and submit them for your project lead to review before confirming scope.
           </p>
         </div>
 

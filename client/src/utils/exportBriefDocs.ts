@@ -31,9 +31,18 @@ export function buildShareableClientNotes(brief: EditableBriefState): string {
   const unclear = brief.findings.filter((f) => f.status === "UNCLEAR");
   const missing = brief.findings.filter((f) => f.status === "MISSING");
   const contradictions = brief.contradictions ?? [];
+  const pendingReviewsCount = (brief.pendingAnswerReviews ?? []).filter(
+    (item) => item.status === "pending"
+  ).length;
 
   const lines: string[] = [
     `Hi — here is a clear recap of what we captured for "${brief.projectTitle}" along with a few notes and open items to confirm before we lock scope and timeline:`,
+    ...(pendingReviewsCount > 0
+      ? [
+          "",
+          `Note: ${pendingReviewsCount} client answer${pendingReviewsCount === 1 ? "" : "s"} awaiting review (not included below until confirmed).`,
+        ]
+      : []),
     "",
     "1. CONFIRMED POINTS FROM YOUR REQUEST",
   ];
@@ -129,6 +138,9 @@ export async function createConfirmedBriefDocxBlob(
   const unclear = brief.findings.filter((f) => f.status === "UNCLEAR");
   const missing = brief.findings.filter((f) => f.status === "MISSING");
   const contradictions = brief.contradictions ?? [];
+  const pendingReviewsCount = (brief.pendingAnswerReviews ?? []).filter(
+    (item) => item.status === "pending"
+  ).length;
   const clientNotes = buildShareableClientNotes(brief);
 
   const sectionHeading = (title: string) =>
@@ -170,7 +182,11 @@ export async function createConfirmedBriefDocxBlob(
       spacing: { after: 200 },
       children: [
         new TextRun({
-          text: `BriefReady Confirmed Scope & Client Notes · DRAFT FOR REVIEW · Provider: ${meta.provider.name}`,
+          text: `BriefReady Confirmed Scope & Client Notes · DRAFT FOR REVIEW · Provider: ${meta.provider.name}${
+            pendingReviewsCount > 0
+              ? ` · ${pendingReviewsCount} client answer${pendingReviewsCount === 1 ? "" : "s"} awaiting review`
+              : ""
+          }`,
           italics: true,
           color: "5E554A",
           size: 20,
@@ -416,9 +432,17 @@ export async function createConfirmedBriefPdfBlob(
     y += 12;
   };
 
+  const pendingReviewsCount = (brief.pendingAnswerReviews ?? []).filter(
+    (item) => item.status === "pending"
+  ).length;
+
   writeWrapped(brief.projectTitle, { size: 18, bold: true, color: [31, 27, 22], gap: 4 });
   writeWrapped(
-    `BriefReady Confirmed Scope & Client Notes · DRAFT FOR REVIEW · Engine: ${meta.provider.name}`,
+    `BriefReady Confirmed Scope & Client Notes · DRAFT FOR REVIEW · Engine: ${meta.provider.name}${
+      pendingReviewsCount > 0
+        ? ` · ${pendingReviewsCount} client answer${pendingReviewsCount === 1 ? "" : "s"} awaiting review`
+        : ""
+    }`,
     { size: 9.5, color: [94, 85, 74], gap: 10 }
   );
 

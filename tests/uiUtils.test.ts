@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
+import { ScopeClarityMeter } from "../client/src/components/ScopeClarityMeter.js";
 import { ScopeDiffPanel } from "../client/src/components/ScopeDiffPanel.js";
 import { BriefSessionProvider } from "../client/src/context/BriefSessionContext.js";
 import { HistoryClearAllControl } from "../client/src/pages/HistoryPage.js";
@@ -308,5 +309,88 @@ describe("Quote Highlighting & Copy Formatters", () => {
     expect(confirmHtml).toContain("Clear all 3 projects?");
     expect(confirmHtml).toContain("Confirm clear all");
     expect(confirmHtml).toContain("Cancel");
+  });
+
+  it("renders pending answer review cards without applying changes to clarity meter until human clicks", () => {
+    const briefWithPending: EditableBriefState = {
+      projectTitle: "Online Store",
+      titleEditedByUser: false,
+      summary: "Needs checkout rules.",
+      summaryEditedByUser: false,
+      sourceType: "text",
+      findings: [
+        {
+          id: "f1",
+          category: "Catalog & Order Rules",
+          status: "UNCLEAR",
+          quotes: ["online store"],
+          explanation: "SKU rules unclear.",
+          question: "Do you need shipping rates or online payments?",
+          origin: "extracted",
+        },
+      ],
+      checklist: [],
+      questions: [
+        {
+          id: "q1",
+          rank: 1,
+          question: "Do you need shipping rates or online payments?",
+          blockerLevel: "high",
+          rationale: "Scope",
+          findingId: "f1",
+          origin: "extracted",
+        },
+      ],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [],
+      milestones: [],
+      exclusions: [],
+      pendingAnswerReviews: [
+        {
+          id: "rev_1",
+          replyId: "rep_1",
+          questionId: "q1",
+          findingId: "f1",
+          findingCategory: "Catalog & Order Rules",
+          question: "Do you need shipping rates or online payments?",
+          clientAnswer: "We don't want online payments",
+          clientName: "Sam",
+          respondedAt: "2026-12-18T03:00:00.000Z",
+          suggestedKind: "refusal",
+          status: "pending",
+        },
+      ],
+    };
+
+    // Clarity meter must still show 0 Confirmed, 1 Unclear, and note 1 answer awaiting review
+    const meterHtml = renderToStaticMarkup(
+      createElement(ScopeClarityMeter, {
+        findings: briefWithPending.findings,
+        provider: getProviderPublicInfo("mock"),
+        questionCount: briefWithPending.questions.length,
+        pendingReviewCount: 1,
+      })
+    );
+    expect(meterHtml).toContain("0 Confirmed");
+    expect(meterHtml).toContain("1 Unclear");
+    expect(meterHtml).toContain("1 answer awaiting review");
+
+    // ScopeDiffPanel shows review card with exact quote, Looks like badge, and 3 buttons
+    const panelHtml = renderToStaticMarkup(
+      createElement(ScopeDiffPanel, {
+        projectId: "proj_review_1",
+        originalMessage: "Build an online store",
+        brief: briefWithPending,
+        scopeDiffs: [],
+        onImportReply: () => ({ ok: true }),
+        onDecidePendingAnswer: () => {},
+      })
+    );
+    expect(panelHtml).toContain("We don&#x27;t want online payments");
+    expect(panelHtml).toContain("Looks like: refusal");
+    expect(panelHtml).toContain("Confirm");
+    expect(panelHtml).toContain("Exclude");
+    expect(panelHtml).toContain("Keep open");
   });
 });

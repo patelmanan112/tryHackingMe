@@ -1,9 +1,11 @@
 import {
   ArrowRight,
+  Ban,
   Check,
   Copy,
   ExternalLink,
   GitCompareArrows,
+  HelpCircle,
   Link2,
   MessageSquarePlus,
   Sparkles,
@@ -13,6 +15,7 @@ import {
   encodeClarificationSnapshot,
   removeClarificationSnapshotForProject,
   saveClarificationSnapshotForProject,
+  type AnswerReviewDecision,
   type ClientClarificationReply,
   type ClientFeedbackEntry,
   type ScopeDiffEntry,
@@ -28,8 +31,19 @@ interface ScopeDiffPanelProps {
   canPersistSnapshot?: boolean;
   onImportReply: (
     rawOrReply: string | ClientClarificationReply
-  ) => { ok: boolean; error?: string };
+  ) => { ok: boolean; error?: string; queuedCount?: number };
+  onDecidePendingAnswer?: (
+    reviewItemId: string,
+    decision: AnswerReviewDecision,
+    confirmedWording?: string
+  ) => void;
 }
+
+const DECISION_LABEL: Record<AnswerReviewDecision, string> = {
+  confirm: "Confirmed",
+  exclude: "Excluded",
+  keep_open: "Kept open",
+};
 
 export function ScopeDiffPanel({
   projectId,
@@ -39,12 +53,14 @@ export function ScopeDiffPanel({
   clientFeedbacks = [],
   canPersistSnapshot = false,
   onImportReply,
+  onDecidePendingAnswer,
 }: ScopeDiffPanelProps) {
   const [linkCopied, setLinkCopied] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [replyInput, setReplyInput] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const [draftWordings, setDraftWordings] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (canPersistSnapshot) {
@@ -87,11 +103,15 @@ export function ScopeDiffPanel({
     }
     const res = onImportReply(replyInput);
     if (!res.ok) {
-      setImportError(res.error ?? "Could not apply client answers.");
+      setImportError(res.error ?? "Could not read client answers.");
       return;
     }
     setReplyInput("");
-    setImportSuccess("Client answers applied — see the v1 → v2 scope diff below.");
+    setImportSuccess(
+      res.queuedCount === 0
+        ? "Those answers were already imported for review."
+        : "Client answers queued below for human review — nothing changes until you confirm."
+    );
     setShowImport(false);
   };
 
@@ -150,11 +170,19 @@ export function ScopeDiffPanel({
 
     const res = onImportReply(sampleReply);
     if (res.ok) {
-      setImportSuccess("Sample client replies applied — view the v1 → v2 scope diff below.");
+      setImportSuccess(
+        res.queuedCount === 0
+          ? "Sample client answers are already awaiting review below."
+          : "Sample client answers queued below — review each card before applying to scope."
+      );
       setShowImport(false);
     }
   };
 
+  const pendingReviews = useMemo(
+    () => (brief.pendingAnswerReviews ?? []).filter((r) => r.status === "pending"),
+    [brief.pendingAnswerReviews]
+  );
   const latestDiff = scopeDiffs[scopeDiffs.length - 1] ?? null;
 
   return (
@@ -178,7 +206,7 @@ export function ScopeDiffPanel({
               Client Clarification &amp; v1 → v2 Scope Diff
             </h2>
             <p className="text-[12px] text-[#5E554A]">
-              Collect answers via the client form or enter replies directly to update scope
+              Collect answers via the client form or enter replies — every answer awaits human review before changing scope
             </p>
           </div>
         </div>
@@ -190,7 +218,7 @@ export function ScopeDiffPanel({
               : "border-[#1F1B16]/15 bg-[#EFE9DF] text-[#5E554A]"
           }`}
         >
-          {canPersistSnapshot ? "Auto-sync on" : "Share token only (guest)"}
+          {canPersistSnapshot ? "Inbox sync on (human review)" : "Share token only (guest)"}
         </span>
       </div>
 
@@ -203,7 +231,7 @@ export function ScopeDiffPanel({
             </p>
             <p className="mt-1 text-[12px] leading-snug text-[#5E554A]">
               {canPersistSnapshot
-                ? "Opens a clean Q&A page for your client. Submitting syncs answers back automatically."
+                ? "Opens a clean Q&A page for your client. Submitted answers queue here for your review."
                 : "Opens a tokenized Q&A link (no guest data saved to this browser). Ask your client to copy the return token/link back."}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -239,8 +267,8 @@ export function ScopeDiffPanel({
             </p>
             <p className="mt-1 text-[12px] leading-snug text-[#5E554A]">
               {canPersistSnapshot
-                ? "Type/paste answers received over email or run sample client answers to preview diff."
-                : "As a guest, paste the client's return link or reply token here without reloading this tab."}
+                ? "Type/paste client replies or queue sample answers below for human review."
+                : "As a guest, paste the client's return link or reply token here for review without reloading."}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <button
@@ -296,7 +324,7 @@ export function ScopeDiffPanel({
                 type="submit"
                 className="btn-primary h-8 rounded-[8px] px-3.5 text-[12px] font-medium"
               >
-                Apply answers &amp; compute v1 → v2 diff
+                Queue answers for review
               </button>
             </div>
           </form>
@@ -313,6 +341,131 @@ export function ScopeDiffPanel({
           </p>
         )}
 
+        {pendingReviews.length > 0 && (
+          <div className="space-y-2.5 rounded-[12px] border border-[#1D4ED8]/25 bg-[#EFF6FF]/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-wide text-[#1D4ED8]">
+                Pending Review ({pendingReviews.length}) — Human Decision Required
+              </p>
+              <span className="text-[11px] text-[#5E554A]">
+                Suggestions only · nothing applied yet
+              </span>
+            </div>
+
+            {pendingReviews.map((item) => {
+              const suggestionTone =
+                item.suggestedKind === "confirmed"
+                  ? "border-[#166534]/25 bg-[#F0FDF4] text-[#166534]"
+                  : item.suggestedKind === "refusal"
+                    ? "border-[#B91C1C]/25 bg-[#FEF2F2] text-[#B91C1C]"
+                    : "border-[#B45309]/25 bg-[#FFFBEB] text-[#B45309]";
+              const draftValue = draftWordings[item.id] ?? "";
+
+              return (
+                <div
+                  key={item.id}
+                  className="space-y-2 rounded-[10px] border border-[#1F1B16]/12 bg-white p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[12px] font-medium text-[#1F1B16]">
+                        {item.question}
+                      </p>
+                      <p className="mt-1 rounded-[6px] bg-[#F7F4EE] px-2.5 py-1.5 text-[12px] text-[#1F1B16]">
+                        <span className="font-mono text-[11px] text-[#7B7266]">
+                          Client wrote:{" "}
+                        </span>
+                        “{item.clientAnswer}”
+                      </p>
+                      <p className="mt-1 font-mono text-[10px] text-[#7B7266]">
+                        {item.clientName ? `${item.clientName} · ` : ""}
+                        {item.respondedAt.slice(0, 16).replace("T", " ")}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-medium ${suggestionTone}`}
+                    >
+                      Looks like: {item.suggestedKind}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`confirm-wording-${item.id}`}
+                      className="sr-only"
+                    >
+                      Optional wording to confirm
+                    </label>
+                    <input
+                      id={`confirm-wording-${item.id}`}
+                      type="text"
+                      value={draftValue}
+                      onChange={(e) =>
+                        setDraftWordings((prev) => ({
+                          ...prev,
+                          [item.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Optional: refine confirmed wording before clicking Confirm (defaults to client's exact quote)"
+                      className="w-full rounded-[6px] border border-[#1F1B16]/12 bg-[#FDFBF7] px-2.5 py-1.5 text-[11px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDecidePendingAnswer?.(
+                          item.id,
+                          "confirm",
+                          draftValue.trim() || undefined
+                        );
+                        setDraftWordings((prev) => {
+                          const next = { ...prev };
+                          delete next[item.id];
+                          return next;
+                        });
+                      }}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-colors ${
+                        item.suggestedKind === "confirmed"
+                          ? "border-[#166534] bg-[#F0FDF4] text-[#166534] ring-1 ring-[#166534]/30"
+                          : "border-[#1F1B16]/15 bg-white text-[#1F1B16] hover:bg-[#F7F4EE]"
+                      }`}
+                    >
+                      <Check size={13} aria-hidden="true" />
+                      <span>Confirm</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDecidePendingAnswer?.(item.id, "exclude")}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-colors ${
+                        item.suggestedKind === "refusal"
+                          ? "border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] ring-1 ring-[#B91C1C]/30"
+                          : "border-[#1F1B16]/15 bg-white text-[#1F1B16] hover:bg-[#F7F4EE]"
+                      }`}
+                    >
+                      <Ban size={13} aria-hidden="true" />
+                      <span>Exclude</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDecidePendingAnswer?.(item.id, "keep_open")}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-colors ${
+                        item.suggestedKind === "unsure"
+                          ? "border-[#B45309] bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#B45309]/30"
+                          : "border-[#1F1B16]/15 bg-white text-[#1F1B16] hover:bg-[#F7F4EE]"
+                      }`}
+                    >
+                      <HelpCircle size={13} aria-hidden="true" />
+                      <span>Keep open</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {latestDiff && (
           <div className="rounded-[12px] border border-[#166534]/25 bg-[#F0FDF4]/70 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -326,11 +479,32 @@ export function ScopeDiffPanel({
                   v1 → v2 Scope Diff
                   {latestDiff.clientName ? ` (${latestDiff.clientName})` : ""}
                 </span>
+                {latestDiff.decision && (
+                  <span className="rounded-[6px] border border-[#1F1B16]/15 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-[#1F1B16]">
+                    {DECISION_LABEL[latestDiff.decision]} ·{" "}
+                    {latestDiff.appliedAt.slice(0, 16).replace("T", " ")}
+                  </span>
+                )}
               </div>
               <span className="rounded-[6px] border border-[#166534]/25 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#166534]">
                 Clarity: {latestDiff.beforeClarityPct}% → {latestDiff.afterClarityPct}%
               </span>
             </div>
+
+            {scopeDiffs.length > 1 && (
+              <ul className="mt-2 space-y-1 text-[11px] text-[#5E554A]">
+                {scopeDiffs
+                  .slice(-4, -1)
+                  .reverse()
+                  .map((entryDiff) => (
+                    <li key={entryDiff.id} className="truncate font-mono">
+                      • {entryDiff.decision ? DECISION_LABEL[entryDiff.decision] : "Reviewed"} (
+                      {entryDiff.appliedAt.slice(0, 16).replace("T", " ")}):{" "}
+                      {entryDiff.clientAnswer ?? entryDiff.resolvedFindings[0]?.answer ?? ""}
+                    </li>
+                  ))}
+              </ul>
+            )}
 
             {latestDiff.resolvedFindings.length > 0 && (
               <ul className="mt-2.5 space-y-1.5 text-[12px]">

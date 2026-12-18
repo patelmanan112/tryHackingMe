@@ -5,12 +5,14 @@ interface ScopeClarityMeterProps {
   findings: Finding[];
   provider: ProviderPublicInfo;
   questionCount: number;
+  pendingReviewCount?: number;
 }
 
 export function ScopeClarityMeter({
   findings,
   provider,
   questionCount,
+  pendingReviewCount = 0,
 }: ScopeClarityMeterProps) {
   const confirmed = findings.filter((f) => f.status === "CONFIRMED").length;
   const unclear = findings.filter((f) => f.status === "UNCLEAR").length;
@@ -59,6 +61,11 @@ export function ScopeClarityMeter({
           >
             {sourceLabel}
           </span>
+          {pendingReviewCount > 0 && (
+            <span className="rounded-[6px] border border-[#1D4ED8]/25 bg-[#EFF6FF] px-2.5 py-1 font-mono text-[12px] font-medium text-[#1D4ED8]">
+              {pendingReviewCount} answer{pendingReviewCount === 1 ? "" : "s"} awaiting review
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 font-mono text-[12px]">
