@@ -89,12 +89,38 @@ async function runSmoke() {
     `[PASS] POST /api/analyze (local-only) -> 200 (${parsed.findings.filter((f) => f.status === "CONFIRMED").length} confirmed, ${parsed.checklist.length} checklist items)`
   );
 
-  // 3. Oversized request check (exceeds 10,000-character limit cleanly)
-  const oversized = await fetchJson(`${base}/api/analyze`, {
+  // 3a. Character limit check (exceeds 10,000-char schema limit -> HTTP 400)
+  const overChars = await fetchJson(`${base}/api/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       text: "a".repeat(10_500),
+      strategy: "local-only",
+    }),
+  });
+  const charErrMsg =
+    typeof overChars.body === "object" && overChars.body !== null
+      ? (overChars.body as { error?: unknown }).error
+      : undefined;
+  if (
+    (overChars.status !== 400 && overChars.status !== 413) ||
+    typeof charErrMsg !== "string" ||
+    !charErrMsg.trim()
+  ) {
+    throw new Error(
+      `Expected 400/413 with clear JSON error for >10k chars, got ${overChars.status}: ${JSON.stringify(overChars.body)}`
+    );
+  }
+  console.log(
+    `[PASS] POST /api/analyze (>10k chars) -> ${overChars.status}: "${charErrMsg}"`
+  );
+
+  // 3b. JSON body limit check (exceeds 32 KB Express body limit -> HTTP 413)
+  const oversized = await fetchJson(`${base}/api/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: "a".repeat(40_000),
       strategy: "local-only",
     }),
   });
@@ -104,11 +130,11 @@ async function runSmoke() {
       : undefined;
   if (oversized.status !== 413 || typeof errMsg !== "string" || !errMsg.trim()) {
     throw new Error(
-      `Expected 413 with clear JSON error for oversized request, got ${oversized.status}: ${JSON.stringify(oversized.body)}`
+      `Expected 413 with clear JSON error for >32KB payload, got ${oversized.status}: ${JSON.stringify(oversized.body)}`
     );
   }
   console.log(
-    `[PASS] POST /api/analyze (oversized) -> ${oversized.status}: "${errMsg}"`
+    `[PASS] POST /api/analyze (>32KB body) -> ${oversized.status}: "${errMsg}"`
   );
 }
 
