@@ -9,7 +9,8 @@ import { ScopeDiffPanel } from "../client/src/components/ScopeDiffPanel.js";
 import { ChangeRequestPanel } from "../client/src/components/ChangeRequestPanel.js";
 import { BriefSessionProvider } from "../client/src/context/BriefSessionContext.js";
 import { HistoryClearAllControl } from "../client/src/pages/HistoryPage.js";
-import { IntakePage } from "../client/src/pages/IntakePage.js";
+import { BriefEditor } from "../client/src/components/BriefEditor.js";
+import { BackendWakeBanner, IntakePage } from "../client/src/pages/IntakePage.js";
 import { ProjectBriefPage } from "../client/src/pages/ProjectBriefPage.js";
 import {
   clearAllClarificationSnapshots,
@@ -580,5 +581,62 @@ describe("Quote Highlighting & Copy Formatters", () => {
 
     // Mobile Register link has accessible aria-label="Register"
     expect(headerHtml).toContain('aria-label="Register"');
+  });
+
+  it("renders Render cold-start BackendWakeBanner with polite live region and BriefEditor ARIA tabpanel semantics", () => {
+    const wakingHtml = renderToStaticMarkup(
+      createElement(BackendWakeBanner, { status: "waking" })
+    );
+    expect(wakingHtml).toContain('role="status"');
+    expect(wakingHtml).toContain('aria-live="polite"');
+    expect(wakingHtml).toContain("25 to 50 seconds");
+
+    const readyHtml = renderToStaticMarkup(
+      createElement(BackendWakeBanner, { status: "ready" })
+    );
+    expect(readyHtml).toBe("");
+
+    const editorBrief: EditableBriefState = {
+      projectTitle: "Bakery Store",
+      titleEditedByUser: false,
+      summary: "20 products with Razorpay.",
+      summaryEditedByUser: false,
+      sourceType: "text",
+      findings: [],
+      checklist: [],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [],
+      milestones: [],
+      exclusions: [],
+    };
+    const editorHtml = renderToStaticMarkup(
+      createElement(BriefEditor, {
+        brief: editorBrief,
+        provider: getProviderPublicInfo("mock"),
+        onUpdateTitle: () => {},
+        onUpdateSummary: () => {},
+        onToggleChecklistItem: () => {},
+        onUpdateChecklistTitle: () => {},
+        onAddChecklistItem: () => {},
+        onSelectFinding: () => {},
+        onUpdateQuestion: () => {},
+        onAddQuestion: () => {},
+        onMoveQuestion: () => {},
+        onUpdateUpcomingQuestion: () => {},
+        onAddUpcomingQuestion: () => {},
+        onToggleManualVerification: () => {},
+        onUpdateManualVerification: () => {},
+        onAddManualVerification: () => {},
+        onAddMilestone: () => {},
+        onRemoveMilestone: () => {},
+        onAddExclusion: () => {},
+        onRemoveExclusion: () => {},
+      })
+    );
+    expect(editorHtml).toContain('aria-controls="brief-tabpanel-questions"');
+    expect(editorHtml).toContain('role="tabpanel"');
+    expect(editorHtml).toContain('aria-labelledby="brief-tab-questions"');
   });
 });

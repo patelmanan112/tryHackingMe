@@ -32,8 +32,8 @@ const GROUP_META: Record<
   UNCLEAR: {
     title: "UNCLEAR",
     subtitle: "Vague, conflicting, or needs review",
-    badgeClass: "border-[#B45309]/25 bg-[#FFFBEB] text-[#B45309]",
-    dotClass: "bg-[#B45309]",
+    badgeClass: "border-[#B45309]/30 bg-[#FFFBEB] text-[#92400E]",
+    dotClass: "bg-[#92400E]",
   },
   MISSING: {
     title: "MISSING",

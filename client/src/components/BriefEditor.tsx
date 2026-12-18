@@ -272,7 +272,7 @@ export function BriefEditor({
             type="text"
             value={brief.projectTitle}
             onChange={(e) => onUpdateTitle(e.target.value)}
-            className="h-10 w-full rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3 text-[16px] font-medium text-[#1F1B16] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-[#FDFBF7] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3 text-[16px] font-medium text-[#1F1B16] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-[#FDFBF7]"
           />
         </div>
 
@@ -295,7 +295,7 @@ export function BriefEditor({
             rows={2}
             value={brief.summary}
             onChange={(e) => onUpdateSummary(e.target.value)}
-            className="w-full rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3 py-2 text-[14px] leading-relaxed text-[#5E554A] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-[#FDFBF7] focus:text-[#1F1B16] focus:outline-none"
+            className="w-full rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] px-3 py-2 text-[14px] leading-relaxed text-[#5E554A] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-[#FDFBF7] focus:text-[#1F1B16]"
           />
         </div>
       </div>
@@ -318,9 +318,11 @@ export function BriefEditor({
           return (
             <button
               key={tab.id}
+              id={`brief-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`brief-tabpanel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={`relative rounded-t-[8px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
                 active
@@ -337,7 +339,12 @@ export function BriefEditor({
         })}
       </div>
 
-      <div className="p-4">
+      <div
+        role="tabpanel"
+        id={`brief-tabpanel-${activeTab}`}
+        aria-labelledby={`brief-tab-${activeTab}`}
+        className="p-4"
+      >
         {activeTab === "questions" && (
           <BriefQuestionsTab
             questions={brief.questions}

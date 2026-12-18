@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Lock, Mic, MessageSquareText, Server } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, HelpCircle, Lock, Mic, MessageSquareText, Server } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../../../shared/schema.js";
 import { AnalysisScanner } from "../components/AnalysisScanner.js";
 import { AudioIntakePanel } from "../components/AudioIntakePanel.js";
-import { useBriefSession } from "../context/BriefSessionContext.js";
+import { useBriefSession, type BackendStatus } from "../context/BriefSessionContext.js";
 import {
   buildStrategyOptions,
   getCloudProviderCopy,
@@ -59,7 +59,7 @@ const STATUS_RULES = [
   },
   {
     label: "Unclear",
-    tone: "text-[#B45309] bg-[#FFFBEB] border-[#B45309]/25",
+    tone: "text-[#92400E] bg-[#FFFBEB] border-[#B45309]/30",
     rule: "Vague, conflicting, or unverified quote; held back for client clarification.",
   },
   {
@@ -70,6 +70,20 @@ const STATUS_RULES = [
 ];
 
 const easeOutExpo = [0.22, 1, 0.36, 1] as const;
+
+export function BackendWakeBanner({ status }: { status: BackendStatus }) {
+  if (status !== "waking") return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-[12px] border border-[#B45309]/30 bg-[#FFFBEB] px-4 py-3 text-[13px] font-medium text-[#92400E]"
+    >
+      Backend server is on cold sleep and starting soon — waking it up in
+      the background (Render free-tier wake-up typically takes 25 to 50 seconds).
+    </div>
+  );
+}
 
 export function IntakePage() {
   const navigate = useNavigate();
@@ -240,31 +254,34 @@ export function IntakePage() {
                 <mark className="rounded-[4px] bg-[#DCFCE7] px-1 text-[#166534]">
                   gallery
                 </mark>{" "}
-                <mark className="rounded-[4px] bg-[#FEF3C7] px-1 text-[#B45309]">
+                <mark className="rounded-[4px] bg-[#FEF3C7] px-1 text-[#92400E]">
                   ASAP
                 </mark>
                 .&rdquo;
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-[8px] border border-[#166534]/20 bg-[#F0FDF4] p-2.5">
-                  <p className="font-mono text-[12px] font-medium text-[#166534]">
-                    Confirmed
+                  <p className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[#166534]">
+                    <Check size={13} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Confirmed</span>
                   </p>
                   <p className="mt-1 text-[13px] text-[#1F1B16]">
                     Website and gallery
                   </p>
                 </div>
-                <div className="rounded-[8px] border border-[#B45309]/20 bg-[#FFFBEB] p-2.5">
-                  <p className="font-mono text-[12px] font-medium text-[#B45309]">
-                    Unclear
+                <div className="rounded-[8px] border border-[#B45309]/30 bg-[#FFFBEB] p-2.5">
+                  <p className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[#92400E]">
+                    <AlertCircle size={13} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Unclear</span>
                   </p>
                   <p className="mt-1 text-[13px] text-[#1F1B16]">
                     ASAP timeline
                   </p>
                 </div>
                 <div className="rounded-[8px] border border-[#B91C1C]/20 bg-[#FEF2F2] p-2.5">
-                  <p className="font-mono text-[12px] font-medium text-[#B91C1C]">
-                    Missing
+                  <p className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[#B91C1C]">
+                    <HelpCircle size={13} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Missing</span>
                   </p>
                   <p className="mt-1 text-[13px] text-[#1F1B16]">
                     Pages and content owner
@@ -282,16 +299,7 @@ export function IntakePage() {
           transition={{ duration: 0.4, delay: 0.06, ease: easeOutExpo }}
           className="space-y-4 lg:col-span-6"
         >
-          {backendStatus === "waking" && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="rounded-[12px] border border-[#B45309]/25 bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#B45309]"
-            >
-              Backend server is on cold sleep and starting soon — waking it up in
-              the background (Render free-tier wake-up typically takes 25 to 50 seconds).
-            </div>
-          )}
+          <BackendWakeBanner status={backendStatus} />
           <section
             aria-labelledby="paste-request-heading"
             className="paper-panel overflow-hidden rounded-[16px]"
@@ -437,7 +445,7 @@ export function IntakePage() {
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={handleTextareaKeyDown}
                         placeholder='Paste an email, message, or call note, such as "Build a website with a gallery ASAP."'
-                        className="w-full resize-y rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] p-4 font-mono text-[14px] leading-relaxed text-[#1F1B16] transition-colors duration-150 placeholder:text-[#7B7266] focus:border-[#1D4ED8] focus:bg-[#FDFBF7] focus:outline-none"
+                        className="w-full resize-y rounded-[8px] border border-[#1F1B16]/12 bg-[#F7F4EE] p-4 font-mono text-[14px] leading-relaxed text-[#1F1B16] transition-colors duration-150 placeholder:text-[#7B7266] focus:border-[#1D4ED8] focus:bg-[#FDFBF7]"
                       />
 
                       <div>

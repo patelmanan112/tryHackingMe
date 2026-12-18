@@ -301,6 +301,9 @@ export function ClarifyPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="popup-answers-connected-title"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closePopupAndFocusFeedback();
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1B16]/45 p-4 backdrop-blur-[2px]"
         >
           <div className="paper-panel relative w-full max-w-md rounded-[18px] border-[#166534]/30 bg-[#FDFBF7] p-6 shadow-xl">
@@ -310,7 +313,7 @@ export function ClarifyPage() {
               aria-label="Close popup"
               className="absolute right-4 top-4 rounded-[8px] p-1 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16]"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
 
             <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#166534]/25 bg-[#F0FDF4] text-[#166534]">
@@ -580,7 +583,7 @@ export function ClarifyPage() {
                     }))
                   }
                   placeholder="Type your decision or answer here..."
-                  className="mt-2.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                  className="mt-2.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8]"
                 />
               </div>
             ))
@@ -600,7 +603,7 @@ export function ClarifyPage() {
             value={extraNotes}
             onChange={(e) => setExtraNotes(e.target.value)}
             placeholder="Write a message to attach with your answers (timeline updates, budget cap, assets ready)..."
-            className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-[#FDFBF7] px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+            className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-[#FDFBF7] px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8]"
           />
         </div>
 
@@ -700,6 +703,7 @@ export function ClarifyPage() {
                     <button
                       key={opt.rating}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setFeedbackRating(opt.rating)}
                       className={`inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3 text-[12px] font-medium transition-colors ${
                         selected
@@ -733,7 +737,7 @@ export function ClarifyPage() {
                   value={feedbackComment}
                   onChange={(e) => setFeedbackComment(e.target.value)}
                   placeholder="Was anything missing or confusing? Share quick feedback for your project lead..."
-                  className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                  className="mt-1.5 w-full rounded-[8px] border border-[#1F1B16]/15 bg-white px-3 py-2 text-[13px] text-[#1F1B16] focus:border-[#1D4ED8]"
                 />
               </div>
 
@@ -761,7 +765,7 @@ export function ClarifyPage() {
                     onClick={() => void handleCopy(returnUrl)}
                     className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
                   >
-                    <Link2 size={13} />
+                    <Link2 size={13} aria-hidden="true" />
                     <span>{copied ? "Copied!" : "Copy return link"}</span>
                   </button>
                 )}
@@ -770,7 +774,7 @@ export function ClarifyPage() {
                   onClick={() => void handleCopy(generatedReply)}
                   className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
                 >
-                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                   <span>{copied ? "Copied!" : "Copy backup token"}</span>
                 </button>
               </div>
