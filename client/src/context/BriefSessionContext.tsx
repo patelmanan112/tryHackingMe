@@ -401,7 +401,7 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     const wakeTimer = window.setTimeout(() => {
       setBackendStatus((prev) => (prev === "checking" ? "waking" : prev));
-    }, 2000);
+    }, 1200);
     const timeoutTimer = window.setTimeout(() => {
       controller.abort();
     }, 60000);

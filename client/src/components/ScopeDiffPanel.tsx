@@ -117,20 +117,9 @@ export function ScopeDiffPanel({
 
   const pickSampleAnswerForQuestion = (questionText: string): string => {
     const q = questionText.toLowerCase();
-    if (/launch|deadline|date|timeline|milestone|asap|soon|month|week/.test(q)) {
-      return "Target launch is 2027-01-20 with Phase 1 MVP live first.";
-    }
+    // Match specific deliverables/integrations ahead of generic timeline/cost qualifiers
     if (/gallery|photo|image|lightbox|video|media volume/.test(q)) {
       return "Include up to 24 portfolio photos across 3 filterable categories with a lightbox view, managed via CMS.";
-    }
-    if (/page|navigation|section|sitemap/.test(q)) {
-      return "Pages needed: Home, Gallery, Services, and Contact.";
-    }
-    if (/copy|content|logos|branding|images|supply|own/.test(q)) {
-      return "Client team will provide final written brand copy, logos, and product photos.";
-    }
-    if (/budget|pricing|fee|cost|range/.test(q)) {
-      return "Budget is fixed at $4,500 USD with domain already registered on Cloudflare.";
     }
     if (/booking|calendar|appointment|slot|callback|dispatch|hotline|call/.test(q)) {
       return "Use a simple callback request form for v1 and dial our fixed 24/7 shop hotline for emergencies.";
@@ -140,6 +129,18 @@ export function ScopeDiffPanel({
     }
     if (/login|auth|sso|role|permission|user account/.test(q)) {
       return "Users sign in with email magic links; only Admin and Staff roles are needed.";
+    }
+    if (/page|navigation|section|sitemap/.test(q)) {
+      return "Pages needed: Home, Gallery, Services, and Contact.";
+    }
+    if (/copy|content|logos|branding|images|supply|own/.test(q)) {
+      return "Client team will provide final written brand copy, logos, and product photos.";
+    }
+    if (/launch|deadline|date|timeline|milestone|asap|soon|month|week/.test(q)) {
+      return "Target launch is 2027-01-20 with Phase 1 MVP live first.";
+    }
+    if (/budget|pricing|fee|cost|range/.test(q)) {
+      return "Budget is fixed at $4,500 USD with domain already registered on Cloudflare.";
     }
     return "Confirmed for Phase 1 v1 scope and ready to include in deliverables.";
   };
@@ -236,7 +237,7 @@ export function ScopeDiffPanel({
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a
-                href={canPersistSnapshot ? shortClientFormPath : portableShareUrl}
+                href={portableShareUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium"
@@ -480,7 +481,20 @@ export function ScopeDiffPanel({
           </div>
         )}
 
-        {latestDiff && (
+        {latestDiff && (() => {
+          const cumulativeBeforePct = scopeDiffs[0]?.beforeClarityPct ?? latestDiff.beforeClarityPct;
+          const cumulativeAfterPct = latestDiff.afterClarityPct;
+          const cumulativeChecklistAdded = scopeDiffs.reduce(
+            (sum, d) => sum + d.addedChecklistTitles.length,
+            0
+          );
+          const cumulativeQuestionsResolved = scopeDiffs.reduce(
+            (sum, d) => sum + d.clearedQuestionCount,
+            0
+          );
+          const allResolvedFindings = scopeDiffs.flatMap((d) => d.resolvedFindings);
+
+          return (
           <div className="rounded-[12px] border border-[#166534]/25 bg-[#F0FDF4]/70 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -501,7 +515,7 @@ export function ScopeDiffPanel({
                 )}
               </div>
               <span className="rounded-[6px] border border-[#166534]/25 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#166534]">
-                Clarity: {latestDiff.beforeClarityPct}% → {latestDiff.afterClarityPct}%
+                Clarity: {cumulativeBeforePct}% → {cumulativeAfterPct}%
               </span>
             </div>
 
@@ -520,11 +534,11 @@ export function ScopeDiffPanel({
               </ul>
             )}
 
-            {latestDiff.resolvedFindings.length > 0 && (
+            {allResolvedFindings.length > 0 && (
               <ul className="mt-2.5 space-y-1.5 text-[12px]">
-                {latestDiff.resolvedFindings.map((item) => (
+                {allResolvedFindings.map((item, idx) => (
                   <li
-                    key={item.findingId}
+                    key={`${item.findingId}_${idx}`}
                     className="flex flex-wrap items-baseline gap-1.5 rounded-[8px] bg-white/90 px-2.5 py-1.5 text-[#1F1B16]"
                   >
                     <span className="font-mono text-[11px] font-medium uppercase text-[#B45309]">
@@ -543,10 +557,10 @@ export function ScopeDiffPanel({
 
             <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-[#5E554A]">
               <span>
-                +{latestDiff.addedChecklistTitles.length} checklist item(s) added
+                +{cumulativeChecklistAdded} checklist item(s) added
               </span>
               <span>
-                −{latestDiff.clearedQuestionCount} blocker question(s) resolved
+                −{cumulativeQuestionsResolved} blocker question(s) resolved
               </span>
             </div>
 
@@ -556,7 +570,8 @@ export function ScopeDiffPanel({
               </p>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {clientFeedbacks.length > 0 && (
           <div className="rounded-[12px] border border-[#1D4ED8]/20 bg-[#EFF6FF]/60 p-3.5">

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
+import { AppHeader } from "../client/src/components/AppHeader.js";
 import { ScopeClarityMeter } from "../client/src/components/ScopeClarityMeter.js";
 import { ScopeDiffPanel } from "../client/src/components/ScopeDiffPanel.js";
 import { ChangeRequestPanel } from "../client/src/components/ChangeRequestPanel.js";
@@ -492,5 +493,88 @@ describe("Quote Highlighting & Copy Formatters", () => {
     expect(html).toContain("Park for later");
     expect(html).toContain("[price]");
     expect(html).toContain("[time]");
+  });
+
+  it("uses responsive mobile nav wrapping on AppHeader, includes #s= on signed-in Open Client Form, and shows cumulative Scope Diff", () => {
+    const headerHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(BriefSessionProvider, null, createElement(AppHeader))
+      )
+    );
+    expect(headerHtml).toContain("flex-wrap");
+    expect(headerHtml).toContain("md:h-16");
+
+    const signedInDiffHtml = renderToStaticMarkup(
+      createElement(ScopeDiffPanel, {
+        projectId: "proj_signed_1",
+        originalMessage: "Build a website",
+        brief: {
+          projectTitle: "Studio Site",
+          titleEditedByUser: false,
+          summary: "Summary",
+          summaryEditedByUser: false,
+          sourceType: "text",
+          findings: [
+            {
+              id: "f1",
+              category: "Deliverable",
+              status: "CONFIRMED",
+              quotes: ["website"],
+              explanation: "Website confirmed.",
+              origin: "extracted",
+            },
+          ],
+          checklist: [],
+          questions: [],
+          upcomingQuestions: [],
+          manualVerifications: [],
+          contradictions: [],
+          milestones: [],
+          exclusions: [],
+        },
+        canPersistSnapshot: true,
+        scopeDiffs: [
+          {
+            id: "d1",
+            appliedAt: "2026-12-18T10:01:00.000Z",
+            decision: "confirm",
+            clientAnswer: "Launch June 1",
+            beforeClarityPct: 50,
+            afterClarityPct: 60,
+            resolvedFindings: [
+              {
+                findingId: "f2",
+                category: "Timeline",
+                previousStatus: "UNCLEAR",
+                newStatus: "CONFIRMED",
+                answer: "Launch June 1",
+              },
+            ],
+            addedChecklistTitles: ["Confirm & implement Timeline: Launch June 1"],
+            clearedQuestionCount: 1,
+          },
+          {
+            id: "d2",
+            appliedAt: "2026-12-18T10:02:00.000Z",
+            decision: "keep_open",
+            clientAnswer: "Partner deciding on copy",
+            beforeClarityPct: 60,
+            afterClarityPct: 60,
+            resolvedFindings: [],
+            addedChecklistTitles: [],
+            clearedQuestionCount: 0,
+          },
+        ],
+        onImportReply: () => ({ ok: true }),
+      })
+    );
+
+    // Even when signed in, Open Client Form includes #s= portable fragment for cross-device use
+    expect(signedInDiffHtml).toMatch(/href="\/client-answer\/proj_signed_1#s=/);
+    // Cumulative clarity reflects 50% -> 60% and +1 checklist item across both decisions
+    expect(signedInDiffHtml).toContain("Clarity: 50% → 60%");
+    expect(signedInDiffHtml).toContain("+1 checklist item(s) added");
   });
 });

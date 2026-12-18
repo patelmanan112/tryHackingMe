@@ -30,6 +30,9 @@ export interface ChangeRequestCandidateItem {
 const HEDGING_OR_DEFERRED_REGEX =
   /\b(?:maybe|perhaps|possibly|might|later|phase\s*(?:2|two)|eventually|someday|future|not\s+sure|unsure|undecided|tbd|could\s+be)\b/i;
 
+const INSIDE_QUOTE_NEGATION_REGEX =
+  /\b(?:no(?!\s+(?:later\s+than|rush|problem|problems|worries)\b)|not|don'?t\s+(?:need|want|require)|doesn'?t\s+(?:need|want|require)|won'?t\s+need|no\s+longer|anymore|without|skip(?:ping|ped)?|exclud(?:e|ing|ed)|leav(?:e|ing)\s+out|left\s+out)\b/i;
+
 const GENERIC_CATEGORIES = new Set([
   "core deliverable",
   "feature",
@@ -289,7 +292,8 @@ export function classifyChangeRequestAnalysis(params: {
     hasAmbiguousNegation: boolean;
   }> = [];
 
-  // 1. Pull non-MISSING findings backed by quotes from analysis
+  // 1. Pull non-MISSING findings backed by quotes from analysis + explicitly negated scope exclusions
+  const negatedTerms = extractNegatedExclusions(cleanMessage);
   const isFallbackDescription = (f: Finding) =>
     f.category === "Core Deliverable" &&
     f.status === "UNCLEAR" &&
@@ -315,13 +319,24 @@ export function classifyChangeRequestAnalysis(params: {
   for (const f of substantiveFindings) {
     const primaryQuote = f.quotes[0]!;
     const qKey = normalizeText(primaryQuote);
+    // Suppress redundant full-sentence negation wrapper when a specific negated phrase inside it was extracted
+    const wrapsSpecificNegation =
+      INSIDE_QUOTE_NEGATION_REGEX.test(primaryQuote) &&
+      negatedTerms.some((term) => {
+        const nt = normalizeText(term);
+        return qKey.length > nt.length && qKey.includes(nt);
+      });
+    if (wrapsSpecificNegation) continue;
+
     if (seenQuotes.has(qKey)) continue;
     seenQuotes.add(qKey);
 
     const negKind = classifyAllOccurrencesNegation(cleanMessage, primaryQuote);
+    const hasNegInside = INSIDE_QUOTE_NEGATION_REGEX.test(primaryQuote);
     const hasAmbiguous =
       negKind === "ambiguous" ||
       Boolean(f.reviewReason && /ambiguous/i.test(f.reviewReason));
+    const isNegated = negKind === "definite" || hasNegInside || hasAmbiguous;
     const clientWords = findSentenceContaining(cleanMessage, primaryQuote);
 
     candidates.push({
@@ -330,14 +345,14 @@ export function classifyChangeRequestAnalysis(params: {
       clientWords,
       isFallbackVague: false,
       isUnclearFromAnalyzer:
-        f.status === "UNCLEAR" || HEDGING_OR_DEFERRED_REGEX.test(clientWords),
-      isNegated: negKind === "definite" || hasAmbiguous,
+        (!isNegated && f.status === "UNCLEAR") ||
+        HEDGING_OR_DEFERRED_REGEX.test(clientWords),
+      isNegated,
       hasAmbiguousNegation: hasAmbiguous,
     });
   }
 
   // 2. Catch explicitly negated scope exclusions (e.g. "We don't need a gallery anymore")
-  const negatedTerms = extractNegatedExclusions(cleanMessage);
   for (const term of negatedTerms) {
     const qKey = normalizeText(term);
     if (seenQuotes.has(qKey)) continue;

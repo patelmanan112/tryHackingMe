@@ -340,4 +340,50 @@ describe("Change Request Check & Scope Lock", () => {
     const pdfText = await pdfBlob.text();
     expect(pdfText).toContain("Change requests");
   });
+
+  it("collapses full-sentence negated locked deliverables into a single CONFLICT card and never emits IN_SCOPE", () => {
+    const locked = lockProjectBriefScope(
+      makeBaseBriefForLock(),
+      "2026-12-18T10:00:00.000Z"
+    );
+
+    // Simulate cloud/LLM analyzer returning a full negated sentence quote as UNCLEAR/CONFIRMED
+    const fullSentenceAnalysis = {
+      projectTitle: "Scope Removal Check",
+      summary: "Client states gallery is no longer needed.",
+      findings: [
+        {
+          id: "f_neg_1",
+          category: "Feature",
+          status: "UNCLEAR" as const,
+          quotes: ["We don't need a gallery anymore"],
+          explanation: "Gallery may no longer be wanted.",
+          flaggedForReview: true,
+          reviewReason: "Quoted phrase was excluded/negated by the client.",
+          origin: "extracted" as const,
+        },
+      ],
+      checklist: [],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [],
+      sourceType: "text" as const,
+      isDraft: true as const,
+      requiresManualReview: true as const,
+      warnings: [],
+      provider: getProviderPublicInfo("gemini"),
+    };
+
+    const res = classifyChangeRequestAnalysis({
+      newMessage: "We don't need a gallery anymore",
+      analysis: fullSentenceAnalysis,
+      brief: locked,
+    });
+
+    // Must produce ONLY ONE card (CONFLICT) and NEVER a second false IN_SCOPE card
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]?.verdict).toBe("CONFLICT");
+    expect(res.items.some((i) => i.verdict === "IN_SCOPE")).toBe(false);
+  });
 });

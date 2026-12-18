@@ -181,7 +181,7 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 75 tests in 10 files
+npm test            # 77 tests in 10 files
 npm run typecheck
 npm run build
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md (local + stress harness)
