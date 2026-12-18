@@ -576,5 +576,9 @@ describe("Quote Highlighting & Copy Formatters", () => {
     // Cumulative clarity reflects 50% -> 60% and +1 checklist item across both decisions
     expect(signedInDiffHtml).toContain("Clarity: 50% → 60%");
     expect(signedInDiffHtml).toContain("+1 checklist item(s) added");
+    expect(signedInDiffHtml).toContain("Earlier decisions in this session:");
+
+    // Mobile Register link has accessible aria-label="Register"
+    expect(headerHtml).toContain('aria-label="Register"');
   });
 });

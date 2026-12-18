@@ -102,7 +102,7 @@ export function IntakePage() {
     },
     {
       kind: "Brief export",
-      spec: "Validated JSON brief, interactive checklist and question tracker, clipboard copy, and downloadable .md Markdown.",
+      spec: "Validated JSON brief, interactive checklist and question tracker, clipboard copy, and downloadable Word (.docx), PDF (.pdf), and Markdown (.md).",
     },
   ];
 

@@ -271,8 +271,8 @@ export function ProjectBriefPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="space-y-4">
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className="min-w-0 space-y-4">
           <ProjectThreadPanel
             messages={messages}
             isLoading={isLoading}
@@ -371,7 +371,7 @@ export function ProjectBriefPage() {
           </section>
         </div>
 
-        <div className="lg:sticky lg:top-20">
+        <div className="min-w-0 lg:sticky lg:top-20">
           <BriefEditor
             brief={brief}
             provider={entry.provider ?? provider}

@@ -103,7 +103,7 @@ function AppShell() {
     <BriefSessionProvider>
       <div className="min-h-screen">
         <AppHeader />
-        <main className="mx-auto max-w-[1440px] px-6 py-8 sm:px-8">
+        <main className="mx-auto max-w-[1440px] overflow-x-clip px-4 py-6 sm:px-6 md:px-8 md:py-8">
           <AnimatedRoutes />
         </main>
       </div>

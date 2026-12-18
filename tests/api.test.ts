@@ -881,4 +881,82 @@ describe("POST /api/analyze", () => {
     );
     expect(confirmedQuotes.some((q) => q.includes("mobile app"))).toBe(false);
   });
+
+  it("retries Gemini HTTP 503 and fails over to secondary active Gemini model before falling back locally", async () => {
+    const { GeminiLlmAdapter } = await import("../server/adapters/geminiAdapter.js");
+    const calledModels: string[] = [];
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      const match = url.match(/models\/([^:]+):generateContent/);
+      const model = match?.[1] ? decodeURIComponent(match[1]) : "unknown";
+      calledModels.push(model);
+
+      // Fail primary model (503 high demand), succeed on secondary backup model
+      if (model === "gemini-3.5-flash-lite") {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: "This model is currently experiencing high demand.",
+            },
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      projectTitle: "Bakery Website",
+                      summary: "Website confirmed.",
+                      findings: [
+                        {
+                          id: "f1",
+                          category: "Deliverable",
+                          status: "CONFIRMED",
+                          quotes: ["website"],
+                          explanation: "Client requested a website.",
+                          origin: "extracted",
+                        },
+                      ],
+                      checklist: [
+                        {
+                          id: "c1",
+                          title: "Build website",
+                          findingIds: ["f1"],
+                          origin: "extracted",
+                          completed: false,
+                        },
+                      ],
+                      questions: [],
+                      upcomingQuestions: [],
+                      manualVerifications: [],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const adapter = new GeminiLlmAdapter("fake_test_key", "gemini-3.5-flash-lite", {
+        retryDelayMs: 0,
+      });
+      const raw = await adapter.extractFindings("Build a website.");
+      expect(raw).toContain("Bakery Website");
+      expect(calledModels).toContain("gemini-3.5-flash-lite");
+      expect(calledModels).toContain("gemini-flash-lite-latest");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

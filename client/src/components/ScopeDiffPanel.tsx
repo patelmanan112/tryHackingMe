@@ -118,6 +118,9 @@ export function ScopeDiffPanel({
   const pickSampleAnswerForQuestion = (questionText: string): string => {
     const q = questionText.toLowerCase();
     // Match specific deliverables/integrations ahead of generic timeline/cost qualifiers
+    if (/inventory|spare parts|catalog|sku|stock|parts\b/.test(q)) {
+      return "Include a searchable spare-parts catalog with CMS categories and stock availability tags.";
+    }
     if (/gallery|photo|image|lightbox|video|media volume/.test(q)) {
       return "Include up to 24 portfolio photos across 3 filterable categories with a lightbox view, managed via CMS.";
     }
@@ -136,7 +139,7 @@ export function ScopeDiffPanel({
     if (/copy|content|logos|branding|images|supply|own/.test(q)) {
       return "Client team will provide final written brand copy, logos, and product photos.";
     }
-    if (/launch|deadline|date|timeline|milestone|asap|soon|month|week/.test(q)) {
+    if (/target launch|launch date|launch window|deadline|timeline|milestone|asap|soon|month|week/.test(q)) {
       return "Target launch is 2027-01-20 with Phase 1 MVP live first.";
     }
     if (/budget|pricing|fee|cost|range/.test(q)) {
@@ -520,18 +523,23 @@ export function ScopeDiffPanel({
             </div>
 
             {scopeDiffs.length > 1 && (
-              <ul className="mt-2 space-y-1 text-[11px] text-[#5E554A]">
-                {scopeDiffs
-                  .slice(-4, -1)
-                  .reverse()
-                  .map((entryDiff) => (
-                    <li key={entryDiff.id} className="truncate font-mono">
-                      • {entryDiff.decision ? DECISION_LABEL[entryDiff.decision] : "Reviewed"} (
-                      {entryDiff.appliedAt.slice(0, 16).replace("T", " ")}):{" "}
-                      {entryDiff.clientAnswer ?? entryDiff.resolvedFindings[0]?.answer ?? ""}
-                    </li>
-                  ))}
-              </ul>
+              <div className="mt-2 space-y-1 text-[11px] text-[#5E554A]">
+                <p className="font-mono text-[10px] uppercase tracking-wide text-[#7B7266]">
+                  Earlier decisions in this session:
+                </p>
+                <ul className="space-y-1">
+                  {scopeDiffs
+                    .slice(-4, -1)
+                    .reverse()
+                    .map((entryDiff) => (
+                      <li key={entryDiff.id} className="truncate font-mono">
+                        • {entryDiff.decision ? DECISION_LABEL[entryDiff.decision] : "Reviewed"} (
+                        {entryDiff.appliedAt.slice(0, 16).replace("T", " ")}):{" "}
+                        {entryDiff.clientAnswer ?? entryDiff.resolvedFindings[0]?.answer ?? ""}
+                      </li>
+                    ))}
+                </ul>
+              </div>
             )}
 
             {allResolvedFindings.length > 0 && (

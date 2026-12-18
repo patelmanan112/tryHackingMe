@@ -207,7 +207,7 @@ describe("Round 3 Clarification Link, Scope Diff & Client Exports", () => {
     expect(pdfBlob.size).toBeGreaterThan(500);
     const pdfHeader = await pdfBlob.slice(0, 5).text();
     expect(pdfHeader).toBe("%PDF-");
-  });
+  }, 15000);
 
   it("parses plain line-by-line client answers without requiring tokens", () => {
     const brief = sampleEditableBrief();

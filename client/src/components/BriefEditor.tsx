@@ -88,6 +88,7 @@ export function BriefEditor({
 }: BriefEditorProps) {
   const [activeTab, setActiveTab] = useState<EditorTab>("questions");
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [exportingKind, setExportingKind] = useState<"docx" | "pdf" | null>(null);
   const [trackedQuestions, setTrackedQuestions] = useState<Record<string, boolean>>({});
 
   const copyText = async (text: string, label: string) => {
@@ -124,21 +125,29 @@ export function BriefEditor({
   };
 
   const handleDownloadDocx = async () => {
+    if (exportingKind) return;
+    setExportingKind("docx");
     try {
       await downloadConfirmedBriefDocx(brief, { provider });
       setCopyFeedback("Downloaded confirmed scope & client notes (.docx)");
     } catch {
       setCopyFeedback("Could not generate .docx file");
+    } finally {
+      setExportingKind(null);
     }
     window.setTimeout(() => setCopyFeedback(null), 3000);
   };
 
   const handleDownloadPdf = async () => {
+    if (exportingKind) return;
+    setExportingKind("pdf");
     try {
       await downloadConfirmedBriefPdf(brief, { provider });
       setCopyFeedback("Downloaded confirmed scope & client notes (.pdf)");
     } catch {
       setCopyFeedback("Could not generate .pdf file");
+    } finally {
+      setExportingKind(null);
     }
     window.setTimeout(() => setCopyFeedback(null), 3000);
   };
@@ -211,21 +220,23 @@ export function BriefEditor({
           </button>
           <button
             type="button"
+            disabled={exportingKind !== null}
             onClick={() => void handleDownloadDocx()}
             title="Download confirmed client scope & shareable notes as Word (.docx)"
-            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium disabled:opacity-60"
           >
             <Download size={15} strokeWidth={1.5} className="text-[#1D4ED8]" aria-hidden="true" />
-            <span>.docx</span>
+            <span>{exportingKind === "docx" ? "Exporting…" : ".docx"}</span>
           </button>
           <button
             type="button"
+            disabled={exportingKind !== null}
             onClick={() => void handleDownloadPdf()}
             title="Download confirmed client scope & shareable notes as PDF (.pdf)"
-            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium"
+            className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 font-mono text-[12px] font-medium disabled:opacity-60"
           >
             <Download size={15} strokeWidth={1.5} className="text-[#B91C1C]" aria-hidden="true" />
-            <span>.pdf</span>
+            <span>{exportingKind === "pdf" ? "Exporting…" : ".pdf"}</span>
           </button>
         </div>
       </div>
@@ -293,7 +304,7 @@ export function BriefEditor({
       <div
         role="tablist"
         aria-label="Brief sections"
-        className="flex border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/45 px-3 pt-2"
+        className="flex flex-wrap border-b border-[#1F1B16]/[0.08] bg-[#EFE9DF]/45 px-3 pt-2"
       >
         {(
           [
@@ -373,7 +384,7 @@ export function BriefEditor({
 
         {activeTab === "markdown" && (
           <div>
-            <pre className="max-h-[30rem] overflow-auto whitespace-pre-wrap rounded-[12px] border border-[#1F1B16]/15 bg-[#1F1B16] p-4 font-mono text-[13px] leading-relaxed text-[#FDFBF7]">
+            <pre className="max-h-[30rem] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-[#1F1B16]/15 bg-[#1F1B16] p-4 font-mono text-[13px] leading-relaxed text-[#FDFBF7]">
               {markdownOutput}
             </pre>
           </div>

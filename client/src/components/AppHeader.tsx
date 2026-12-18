@@ -1,6 +1,7 @@
 import { AlertTriangle, FileCheck2, LogIn, LogOut, Sparkles, UserCheck, UserPlus } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useBriefSession } from "../context/BriefSessionContext.js";
+import { loadUserProjects } from "../utils/authStorage.js";
 
 export function AppHeader() {
   const {
@@ -13,6 +14,7 @@ export function AppHeader() {
     logoutUser,
   } = useBriefSession();
   const location = useLocation();
+  const navigate = useNavigate();
   const showGuestBanner =
     !currentUser &&
     location.pathname !== "/login" &&
@@ -112,7 +114,17 @@ export function AppHeader() {
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={loginDemoUser}
+                onClick={() => {
+                  const demoUser = loginDemoUser();
+                  if (location.pathname.startsWith("/project/")) {
+                    const demoProjects = loadUserProjects(demoUser.id);
+                    if (demoProjects[0]?.id) {
+                      navigate(`/project/${demoProjects[0].id}`, { replace: true });
+                    } else {
+                      navigate("/history", { replace: true });
+                    }
+                  }
+                }}
                 title="Instant one-click Demo Account with preloaded sample project"
                 className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] border border-[#1D4ED8]/30 bg-[#EFF6FF] px-2 text-[11px] font-medium text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE] sm:px-2.5 sm:text-[12px]"
               >
@@ -129,6 +141,7 @@ export function AppHeader() {
               </Link>
               <Link
                 to="/register"
+                aria-label="Register"
                 className="btn-primary inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-[11px] font-medium sm:px-2.5 sm:text-[12px]"
               >
                 <UserPlus size={14} aria-hidden="true" />

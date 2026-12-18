@@ -100,7 +100,7 @@ export function HighlightableRequest({
         )}
       </div>
 
-      <div className="max-h-56 overflow-y-auto whitespace-pre-wrap bg-[#FDFBF7] p-4 font-mono text-[13px] leading-[1.65] text-[#1F1B16]">
+      <div className="max-h-56 overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words bg-[#FDFBF7] p-4 font-mono text-[13px] leading-[1.65] text-[#1F1B16]">
         {segments.map((segment, index) =>
           segment.highlighted ? (
             <mark
