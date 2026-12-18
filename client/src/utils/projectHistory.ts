@@ -51,21 +51,85 @@ function stripQuestionLinesForAnalysis(text: string): string {
     .trim();
 }
 
-export function composeProjectThreadText(
-  messages: Array<Pick<ProjectMessage, "label" | "text">>
+function stripPendingAndExcludedLines(
+  text: string,
+  blockedTexts: Set<string>
 ): string {
-  if (messages.length === 0) return "";
-  const sanitized = messages.map((m) => ({
-    label: m.label,
-    text: stripQuestionLinesForAnalysis(m.text),
-  }));
+  const withoutQuestions = stripQuestionLinesForAnalysis(text);
+  if (blockedTexts.size === 0) return withoutQuestions;
+
+  return withoutQuestions
+    .split(/\r?\n/)
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      const body = trimmed
+        .replace(/^(?:A\d*\s*:\s*|Additional notes\s*:\s*)/i, "")
+        .trim();
+      if (blockedTexts.has(normalizeKey(body))) return false;
+      if (blockedTexts.has(normalizeKey(trimmed))) return false;
+      return true;
+    })
+    .join("\n")
+    .trim();
+}
+
+export function composeProjectThreadText(
+  messages: Array<Pick<ProjectMessage, "label" | "text">>,
+  pendingAnswerReviews?: PendingAnswerReviewItem[]
+): string {
+  const blockedKeys = new Set<string>();
+  for (const rev of pendingAnswerReviews ?? []) {
+    if (rev.status === "pending" || (rev.status === "decided" && rev.decision === "exclude")) {
+      blockedKeys.add(normalizeKey(rev.clientAnswer));
+      if (rev.clientMessage?.trim()) {
+        blockedKeys.add(normalizeKey(rev.clientMessage));
+      }
+    }
+  }
+
+  const sanitized = messages
+    .filter((m) => !/^client clarification\s*\(pending/i.test(m.label.trim()))
+    .map((m) => ({
+      label: m.label,
+      text: stripPendingAndExcludedLines(m.text, blockedKeys),
+    }))
+    .filter((m) => m.text.length > 0);
+
+  const reviewedLines: string[] = [];
+  const seenNoteKeys = new Set<string>();
+  for (const rev of pendingAnswerReviews ?? []) {
+    if (rev.status !== "decided") continue;
+    if (rev.decision !== "confirm" && rev.decision !== "keep_open") continue;
+
+    const lineText =
+      rev.decision === "confirm"
+        ? (rev.confirmedWording?.trim() || rev.clientAnswer.trim())
+        : rev.clientAnswer.trim();
+    if (lineText) {
+      reviewedLines.push(`A: ${lineText}`);
+    }
+    if (rev.clientMessage?.trim()) {
+      const noteKey = normalizeKey(rev.clientMessage);
+      if (!seenNoteKeys.has(noteKey)) {
+        seenNoteKeys.add(noteKey);
+        reviewedLines.push(`Additional notes: ${rev.clientMessage.trim()}`);
+      }
+    }
+  }
+
+  if (reviewedLines.length > 0) {
+    sanitized.push({
+      label: "Reviewed Client Clarifications",
+      text: reviewedLines.join("\n"),
+    });
+  }
+
+  if (sanitized.length === 0) return "";
   if (sanitized.length === 1) {
     return sanitized[0]!.text;
   }
-  return sanitized
-    .filter((m) => m.text.length > 0)
-    .map((m) => `[${m.label}]\n${m.text}`)
-    .join("\n\n");
+  return sanitized.map((m) => `[${m.label}]\n${m.text}`).join("\n\n");
 }
 
 export function briefStateFromAnalysis(

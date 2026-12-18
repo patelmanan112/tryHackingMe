@@ -252,7 +252,8 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
           : target.messages;
 
         const combinedText = composeProjectThreadText(
-          nextMessages.map((m) => ({ label: m.label, text: m.text }))
+          nextMessages.map((m) => ({ label: m.label, text: m.text })),
+          nextBrief.pendingAnswerReviews
         );
 
         return prev.map((entry) =>
@@ -531,7 +532,10 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         text: normalizedReply,
       },
     ];
-    const combinedText = composeProjectThreadText(nextMessages);
+    const combinedText = composeProjectThreadText(
+      nextMessages,
+      target.brief.pendingAnswerReviews
+    );
     if (combinedText.length > MAX_REQUEST_CHARS_DEFAULT) {
       setErrorMessage(
         `Combined project thread exceeds the ${MAX_REQUEST_CHARS_DEFAULT.toLocaleString()} character limit.`
@@ -657,7 +661,8 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         : target.messages;
 
     const combinedText = composeProjectThreadText(
-      nextMessages.map((m) => ({ label: m.label, text: m.text }))
+      nextMessages.map((m) => ({ label: m.label, text: m.text })),
+      nextBrief.pendingAnswerReviews
     );
 
     setHistory((prev) =>
@@ -705,10 +710,15 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
             ? { ...m, ...countStatuses(nextBrief) }
             : m
         );
+        const combinedText = composeProjectThreadText(
+          updatedMessages.map((m) => ({ label: m.label, text: m.text })),
+          nextBrief.pendingAnswerReviews
+        );
 
         return {
           ...entry,
           updatedAt: now,
+          submittedText: combinedText || entry.submittedText,
           messages: updatedMessages,
           brief: nextBrief,
           scopeDiffs: [...(entry.scopeDiffs ?? []), diff],

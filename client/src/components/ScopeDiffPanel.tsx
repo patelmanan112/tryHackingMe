@@ -389,12 +389,18 @@ export function ScopeDiffPanel({
                     </span>
                   </div>
 
-                  <div>
+                  <div className="space-y-1">
                     <label
                       htmlFor={`confirm-wording-${item.id}`}
-                      className="sr-only"
+                      className={`block text-[11px] font-medium ${
+                        item.suggestedKind === "unsure"
+                          ? "text-[#B45309]"
+                          : "text-[#5E554A]"
+                      }`}
                     >
-                      Optional wording to confirm
+                      {item.suggestedKind === "unsure"
+                        ? 'Enter exact wording to confirm (e.g. "Digital downloads only" for a mixed answer):'
+                        : "Wording to confirm (optional — defaults to client quote):"}
                     </label>
                     <input
                       id={`confirm-wording-${item.id}`}
@@ -406,8 +412,16 @@ export function ScopeDiffPanel({
                           [item.id]: e.target.value,
                         }))
                       }
-                      placeholder="Optional: refine confirmed wording before clicking Confirm (defaults to client's exact quote)"
-                      className="w-full rounded-[6px] border border-[#1F1B16]/12 bg-[#FDFBF7] px-2.5 py-1.5 text-[11px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none"
+                      placeholder={
+                        item.suggestedKind === "unsure"
+                          ? 'Type deliverable wording to confirm, e.g. "Digital downloads only"'
+                          : "Optional: refine confirmed wording before clicking Confirm"
+                      }
+                      className={`w-full rounded-[6px] border px-2.5 py-1.5 text-[12px] text-[#1F1B16] focus:border-[#1D4ED8] focus:outline-none ${
+                        item.suggestedKind === "unsure"
+                          ? "border-[#B45309]/40 bg-[#FFFBEB]/40"
+                          : "border-[#1F1B16]/15 bg-[#FDFBF7]"
+                      }`}
                     />
                   </div>
 

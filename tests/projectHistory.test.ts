@@ -393,4 +393,118 @@ describe("Project History & Follow-Up Thread", () => {
       updated.brief.questions.some((q) => q.question === "What is the exact launch date?")
     ).toBe(true);
   });
+
+  it("never sends pending clarification answers to the analyzer during follow-up, keeping Stripe unconfirmed until human decision", async () => {
+    const { analyzeClientRequest } = await import("../server/services/analyzeService.js");
+    const { MockLlmAdapter } = await import("../server/adapters/mockAdapter.js");
+    const {
+      applyClarificationDecisionToBrief,
+      queueClarificationReplyToBrief,
+    } = await import("../client/src/utils/clarificationLink.js");
+
+    const adapter = new MockLlmAdapter();
+    const initial = await analyzeClientRequest("We need an online store", adapter);
+    const entry = createProjectHistoryEntry({
+      id: "proj_stripe_pending",
+      submittedText: "We need an online store",
+      rawMessageText: "We need an online store",
+      validated: initial,
+      nowIso: "2026-12-18T04:00:00.000Z",
+    });
+
+    const { nextBrief: queuedBrief, replyMessageText } = queueClarificationReplyToBrief({
+      prevBrief: entry.brief,
+      reply: {
+        v: 1,
+        replyId: "rep_stripe_pending",
+        projectTitle: entry.brief.projectTitle,
+        respondedAt: "2026-12-18T04:01:00.000Z",
+        answers: [
+          {
+            questionId: entry.brief.questions[0]?.id ?? "q1",
+            findingId: entry.brief.questions[0]?.findingId,
+            question: entry.brief.questions[0]?.question ?? "Which payment gateway?",
+            answer: "Maybe Stripe, I need to ask my partner first",
+          },
+        ],
+      },
+    });
+
+    // Queued message stays in UI thread messages for display
+    const messagesWithPending = [
+      ...entry.messages,
+      {
+        id: "msg_2",
+        label: "Client Clarification (Pending Review)",
+        sourceType: "text" as const,
+        text: replyMessageText,
+        timestamp: "2026-12-18T04:01:00.000Z",
+        confirmedCount: 1,
+        unclearCount: 1,
+        missingCount: 1,
+      },
+      {
+        id: "msg_3",
+        label: "Follow-up #2",
+        sourceType: "text" as const,
+        text: "Thanks",
+        timestamp: "2026-12-18T04:02:00.000Z",
+        confirmedCount: 1,
+        unclearCount: 1,
+        missingCount: 1,
+      },
+    ];
+
+    const combinedBeforeDecision = composeProjectThreadText(
+      messagesWithPending,
+      queuedBrief.pendingAnswerReviews
+    );
+    expect(combinedBeforeDecision.toLowerCase()).not.toContain("stripe");
+    expect(combinedBeforeDecision).toContain("We need an online store");
+    expect(combinedBeforeDecision).toContain("Thanks");
+
+    const reanalyzed = await analyzeClientRequest(combinedBeforeDecision, adapter);
+    const updated = appendFollowUpToEntry({
+      entry: {
+        ...entry,
+        messages: messagesWithPending.slice(0, 2),
+        brief: queuedBrief,
+      },
+      newMessageText: "Thanks",
+      newMessageSourceType: "text",
+      combinedSubmittedText: combinedBeforeDecision,
+      validated: reanalyzed,
+    });
+
+    // Stripe must NOT be CONFIRMED and "Integrate Stripe" must NOT be in checklist
+    expect(
+      updated.brief.findings.some(
+        (f) =>
+          f.status === "CONFIRMED" &&
+          f.quotes.some((q) => q.toLowerCase().includes("stripe"))
+      )
+    ).toBe(false);
+    expect(
+      updated.brief.checklist.some((c) => /integrate stripe/i.test(c.title))
+    ).toBe(false);
+    // Pending reply still preserved in UI messages list
+    expect(
+      updated.messages.some((m) => m.label === "Client Clarification (Pending Review)")
+    ).toBe(true);
+
+    // Only AFTER a human clicks Confirm / Keep open does decided text enter composed analyzer text
+    const pendingId = updated.brief.pendingAnswerReviews![0]!.id;
+    const { nextBrief: confirmedAfterReview } = applyClarificationDecisionToBrief({
+      prevBrief: updated.brief,
+      reviewItemId: pendingId,
+      decision: "confirm",
+      confirmedWording: "Use Stripe Checkout",
+    });
+    const combinedAfterConfirm = composeProjectThreadText(
+      updated.messages,
+      confirmedAfterReview.pendingAnswerReviews
+    );
+    expect(combinedAfterConfirm).toContain("Use Stripe Checkout");
+    expect(combinedAfterConfirm).not.toContain("Maybe Stripe, I need to ask my partner first");
+  });
 });

@@ -392,5 +392,28 @@ describe("Quote Highlighting & Copy Formatters", () => {
     expect(panelHtml).toContain("Confirm");
     expect(panelHtml).toContain("Exclude");
     expect(panelHtml).toContain("Keep open");
+
+    // Unsure/mixed answer ("No, only digital downloads") must visibly prompt the team to enter confirmed wording
+    const mixedPanelHtml = renderToStaticMarkup(
+      createElement(ScopeDiffPanel, {
+        projectId: "proj_review_2",
+        originalMessage: "Build an online store",
+        brief: {
+          ...briefWithPending,
+          pendingAnswerReviews: [
+            {
+              ...briefWithPending.pendingAnswerReviews![0]!,
+              clientAnswer: "No, only digital downloads",
+              suggestedKind: "unsure",
+            },
+          ],
+        },
+        scopeDiffs: [],
+        onImportReply: () => ({ ok: true }),
+        onDecidePendingAnswer: () => {},
+      })
+    );
+    expect(mixedPanelHtml).not.toContain("sr-only");
+    expect(mixedPanelHtml).toContain("Digital downloads only");
   });
 });

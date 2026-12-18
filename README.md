@@ -155,7 +155,7 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 67 tests in 9 files
+npm test            # 68 tests in 9 files
 npm run typecheck
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
 ```
