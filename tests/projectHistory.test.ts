@@ -507,4 +507,65 @@ describe("Project History & Follow-Up Thread", () => {
     expect(combinedAfterConfirm).toContain("Use Stripe Checkout");
     expect(combinedAfterConfirm).not.toContain("Maybe Stripe, I need to ask my partner first");
   });
+
+  it("preserves lockedScope and changeRequests log across follow-up re-analyses", () => {
+    const initial = createProjectHistoryEntry({
+      id: "proj_lock_followup",
+      submittedText: "Build a website with a gallery.",
+      rawMessageText: "Build a website with a gallery.",
+      validated: makeAnalyzedBrief(),
+      nowIso: "2026-12-18T10:00:00.000Z",
+    });
+
+    initial.brief.lockedScope = {
+      lockedAt: "2026-12-18T10:05:00.000Z",
+      confirmedFindings: [
+        { id: "f1", category: "Deliverable", quotes: ["website"] },
+      ],
+      checklistTitles: ["Build website"],
+      exclusions: [],
+    };
+    initial.brief.changeRequests = [
+      {
+        id: "cr_1",
+        detectedAt: "2026-12-18T10:10:00.000Z",
+        decidedAt: "2026-12-18T10:11:00.000Z",
+        clientMessage: "Can you also add a blog?",
+        clientWords: "Can you also add a blog?",
+        clientQuote: "blog",
+        category: "Feature",
+        verdict: "NEW_REQUEST",
+        decision: "accepted",
+        lockedAt: "2026-12-18T10:05:00.000Z",
+        checklistTitle: "Add blog",
+      },
+    ];
+
+    const reanalyzed = makeAnalyzedBrief({
+      findings: [
+        {
+          id: "f999",
+          category: "Deliverable",
+          status: "CONFIRMED",
+          quotes: ["website"],
+          explanation: "Website confirmed.",
+          origin: "extracted",
+        },
+      ],
+    });
+
+    const updated = appendFollowUpToEntry({
+      entry: initial,
+      newMessageText: "Timeline is August 1.",
+      newMessageSourceType: "text",
+      combinedSubmittedText:
+        "[Initial Request]\nBuild a website with a gallery.\n\n[Follow-up #1]\nTimeline is August 1.",
+      validated: reanalyzed,
+    });
+
+    expect(updated.brief.lockedScope?.lockedAt).toBe("2026-12-18T10:05:00.000Z");
+    expect(updated.brief.lockedScope?.confirmedFindings[0]?.quotes).toEqual(["website"]);
+    expect(updated.brief.changeRequests).toHaveLength(1);
+    expect(updated.brief.changeRequests?.[0]?.clientQuote).toBe("blog");
+  });
 });

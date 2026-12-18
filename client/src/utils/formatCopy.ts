@@ -41,6 +41,44 @@ export interface AnsweredQuestionRecord {
   findingId?: string;
 }
 
+export type ChangeRequestVerdict =
+  | "IN_SCOPE"
+  | "CONFLICT"
+  | "NEW_REQUEST"
+  | "NEEDS_REVIEW";
+
+export type ChangeRequestDecision = "accepted" | "declined" | "parked";
+
+export interface LockedScopeSnapshot {
+  lockedAt: string;
+  confirmedFindings: Array<{
+    id: string;
+    category: string;
+    quotes: string[];
+  }>;
+  checklistTitles: string[];
+  exclusions: Array<{
+    id: string;
+    label: string;
+    rationale: string;
+  }>;
+}
+
+export interface ChangeRequestLogEntry {
+  id: string;
+  detectedAt: string;
+  decidedAt?: string;
+  clientMessage: string;
+  clientWords: string;
+  clientQuote: string;
+  category: string;
+  verdict: ChangeRequestVerdict;
+  decision: ChangeRequestDecision;
+  evidenceQuote?: string;
+  lockedAt: string;
+  checklistTitle?: string;
+}
+
 export interface EditableBriefState {
   projectTitle: string;
   titleEditedByUser: boolean;
@@ -57,6 +95,8 @@ export interface EditableBriefState {
   contradictions: ContradictionFlag[];
   milestones: MilestonePlanItem[];
   exclusions: ExclusionItem[];
+  lockedScope?: LockedScopeSnapshot;
+  changeRequests?: ChangeRequestLogEntry[];
 }
 
 export function formatQuestionsForCopy(
@@ -250,6 +290,24 @@ export function formatBriefAsMarkdown(
       if (ans.clientMessage) {
         lines.push(`  - **Client Message:** ${ans.clientMessage}`);
       }
+    }
+  }
+
+  lines.push("", "## Change requests");
+  const changeRequests = brief.changeRequests ?? [];
+  if (changeRequests.length === 0) {
+    lines.push(
+      brief.lockedScope
+        ? `- No change requests logged since scope lock (${brief.lockedScope.lockedAt.slice(0, 10)}).`
+        : "- Scope not locked — no change requests logged."
+    );
+  } else {
+    for (const cr of changeRequests) {
+      const evidencePart = cr.evidenceQuote ? ` · Evidence: "${cr.evidenceQuote}"` : "";
+      const addedPart = cr.checklistTitle ? ` · Added checklist: "${cr.checklistTitle}"` : "";
+      lines.push(
+        `- **[${cr.verdict} -> ${cr.decision}]** (${cr.detectedAt.slice(0, 16).replace("T", " ")}): "${cr.clientWords}"${evidencePart}${addedPart}`
+      );
     }
   }
 

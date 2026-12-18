@@ -362,6 +362,42 @@ export async function createConfirmedBriefDocxBlob(
     }
   }
 
+  children.push(sectionHeading("Change requests"));
+  const docxChangeRequests = brief.changeRequests ?? [];
+  if (docxChangeRequests.length === 0) {
+    children.push(
+      new Paragraph({
+        text: brief.lockedScope
+          ? `No change requests logged since scope lock (${brief.lockedScope.lockedAt.slice(0, 10)}).`
+          : "Scope not locked — no change requests logged.",
+        spacing: { after: 100 },
+      })
+    );
+  } else {
+    for (const cr of docxChangeRequests) {
+      const ev = cr.evidenceQuote ? ` · Evidence: "${cr.evidenceQuote}"` : "";
+      children.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 70 },
+          children: [
+            new TextRun({
+              text: `[${cr.verdict} -> ${cr.decision}] `,
+              bold: true,
+              color: "1D4ED8",
+              size: 21,
+            }),
+            new TextRun({
+              text: `"${cr.clientWords}" (${cr.detectedAt.slice(0, 16).replace("T", " ")})${ev}`,
+              color: "1F1B16",
+              size: 21,
+            }),
+          ],
+        })
+      );
+    }
+  }
+
   children.push(
     new Paragraph({
       alignment: AlignmentType.RIGHT,
@@ -486,6 +522,25 @@ export async function createConfirmedBriefPdfBlob(
       continue;
     }
     writeWrapped(line, { size: 10, gap: 2 });
+  }
+
+  writeHeading("Change requests", [29, 78, 216]);
+  const pdfChangeRequests = brief.changeRequests ?? [];
+  if (pdfChangeRequests.length === 0) {
+    writeWrapped(
+      brief.lockedScope
+        ? `No change requests logged since scope lock (${brief.lockedScope.lockedAt.slice(0, 10)}).`
+        : "Scope not locked — no change requests logged.",
+      { color: [94, 85, 74] }
+    );
+  } else {
+    for (const cr of pdfChangeRequests) {
+      const ev = cr.evidenceQuote ? ` · Evidence: "${cr.evidenceQuote}"` : "";
+      writeWrapped(
+        `• [${cr.verdict} -> ${cr.decision}] (${cr.detectedAt.slice(0, 16).replace("T", " ")}): "${cr.clientWords}"${ev}`,
+        { gap: 4 }
+      );
+    }
   }
 
   const pageCount = doc.getNumberOfPages();

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { getProviderPublicInfo } from "../shared/providerInfo.js";
 import { ScopeClarityMeter } from "../client/src/components/ScopeClarityMeter.js";
 import { ScopeDiffPanel } from "../client/src/components/ScopeDiffPanel.js";
+import { ChangeRequestPanel } from "../client/src/components/ChangeRequestPanel.js";
 import { BriefSessionProvider } from "../client/src/context/BriefSessionContext.js";
 import { HistoryClearAllControl } from "../client/src/pages/HistoryPage.js";
 import { IntakePage } from "../client/src/pages/IntakePage.js";
@@ -415,5 +416,81 @@ describe("Quote Highlighting & Copy Formatters", () => {
     );
     expect(mixedPanelHtml).not.toContain("sr-only");
     expect(mixedPanelHtml).toContain("Digital downloads only");
+  });
+
+  it("renders ChangeRequestPanel with Scope locked banner, counter, privacy notice, and decision buttons", () => {
+    const lockedBrief: EditableBriefState = {
+      projectTitle: "Studio Site",
+      titleEditedByUser: false,
+      summary: "Summary",
+      summaryEditedByUser: false,
+      sourceType: "text",
+      findings: [
+        {
+          id: "f1",
+          category: "Core Deliverable",
+          status: "CONFIRMED",
+          quotes: ["website"],
+          explanation: "Website confirmed.",
+          origin: "extracted",
+        },
+      ],
+      checklist: [],
+      questions: [],
+      upcomingQuestions: [],
+      manualVerifications: [],
+      contradictions: [],
+      milestones: [],
+      exclusions: [],
+      lockedScope: {
+        lockedAt: "2026-12-18T10:00:00.000Z",
+        confirmedFindings: [
+          { id: "f1", category: "Core Deliverable", quotes: ["website"] },
+        ],
+        checklistTitles: ["Build website"],
+        exclusions: [],
+      },
+      changeRequests: [],
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(ChangeRequestPanel, {
+        brief: lockedBrief,
+        provider: getProviderPublicInfo("mock"),
+        strategy: "local-first",
+        isChecking: false,
+        pendingCandidates: [
+          {
+            id: "cand_1",
+            detectedAt: "2026-12-18T10:05:00.000Z",
+            clientMessage: "Can you also add a blog?",
+            clientWords: "Can you also add a blog?",
+            clientQuote: "blog",
+            category: "Feature",
+            verdict: "NEW_REQUEST",
+            lockedAt: "2026-12-18T10:00:00.000Z",
+            defaultChecklistTitle: "Add Feature: blog",
+            draftReply:
+              'Hi — adding "blog" was not part of the agreed scope locked on 2026-12-18. I can scope and quote this separately at [price] over [time].',
+          },
+        ],
+        statusMessage: null,
+        onLockScope: () => {},
+        onUnlockScope: () => {},
+        onCheckMessage: async () => {},
+        onDecideCandidate: () => {},
+      })
+    );
+
+    expect(html).toContain("Scope locked on");
+    expect(html).toContain("0 change requests since lock (0 accepted, 0 declined, 0 parked)");
+    expect(html).toContain("Remove passwords and secrets");
+    expect(html).toContain("Check against scope");
+    expect(html).toContain("NEW_REQUEST");
+    expect(html).toContain("Accept into scope");
+    expect(html).toContain("Decline");
+    expect(html).toContain("Park for later");
+    expect(html).toContain("[price]");
+    expect(html).toContain("[time]");
   });
 });

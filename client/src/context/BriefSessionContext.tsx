@@ -39,7 +39,17 @@ import {
   type ClientClarificationReply,
   type ClientFeedbackEntry,
 } from "../utils/clarificationLink.js";
-import type { EditableBriefState } from "../utils/formatCopy.js";
+import {
+  applyChangeRequestDecision,
+  classifyChangeRequestAnalysis,
+  lockProjectBriefScope,
+  unlockProjectBriefScope,
+  type ChangeRequestCandidateItem,
+} from "../utils/changeRequestCheck.js";
+import type {
+  ChangeRequestDecision,
+  EditableBriefState,
+} from "../utils/formatCopy.js";
 import {
   appendFollowUpToEntry,
   composeProjectThreadText,
@@ -112,6 +122,25 @@ interface BriefSessionContextValue {
     reviewItemId: string,
     decision: AnswerReviewDecision,
     confirmedWording?: string
+  ) => void;
+  lockScope: (projectId: string) => void;
+  unlockScope: (projectId: string) => void;
+  checkChangeRequest: (
+    projectId: string,
+    newMessage: string
+  ) => Promise<
+    | {
+        ok: true;
+        items: ChangeRequestCandidateItem[];
+        isDuplicateMessage: boolean;
+      }
+    | { ok: false; error: string }
+  >;
+  decideChangeRequestItem: (
+    projectId: string,
+    item: ChangeRequestCandidateItem,
+    decision: ChangeRequestDecision,
+    customChecklistTitle?: string
   ) => void;
   deleteProject: (projectId: string) => void;
   clearHistory: () => void;
@@ -727,6 +756,118 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const lockScope = (projectId: string) => {
+    const now = new Date().toISOString();
+    setHistory((prev) =>
+      prev.map((entry) =>
+        entry.id === projectId
+          ? { ...entry, updatedAt: now, brief: lockProjectBriefScope(entry.brief, now) }
+          : entry
+      )
+    );
+  };
+
+  const unlockScope = (projectId: string) => {
+    const now = new Date().toISOString();
+    setHistory((prev) =>
+      prev.map((entry) =>
+        entry.id === projectId
+          ? { ...entry, updatedAt: now, brief: unlockProjectBriefScope(entry.brief) }
+          : entry
+      )
+    );
+  };
+
+  const checkChangeRequest = async (
+    projectId: string,
+    newMessage: string
+  ): Promise<
+    | {
+        ok: true;
+        items: ChangeRequestCandidateItem[];
+        isDuplicateMessage: boolean;
+      }
+    | { ok: false; error: string }
+  > => {
+    const target = history.find((item) => item.id === projectId);
+    if (!target || !target.brief.lockedScope) {
+      return { ok: false, error: "Lock the project scope before checking change requests." };
+    }
+    const normalized = newMessage.replace(/\r\n/g, "\n").trim();
+    if (!normalized) {
+      return { ok: false, error: "Paste the client's new message before checking." };
+    }
+    if (normalized.length > MAX_REQUEST_CHARS_DEFAULT) {
+      return {
+        ok: false,
+        error: `Message exceeds the ${MAX_REQUEST_CHARS_DEFAULT.toLocaleString()} character limit.`,
+      };
+    }
+
+    // Send ONLY the new client message (never the old thread, never pending answers)
+    try {
+      const response = await fetch(ANALYZE_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: normalized, strategy }),
+      });
+
+      const result = await parseAnalyzeApiResponse(response);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      setBackendStatus("ready");
+      if (!result.data.provider.name.includes("Fallback")) {
+        setProvider(result.data.provider);
+      }
+
+      const classified = classifyChangeRequestAnalysis({
+        newMessage: normalized,
+        analysis: result.data,
+        brief: target.brief,
+      });
+
+      return {
+        ok: true,
+        items: classified.items,
+        isDuplicateMessage: classified.isDuplicateMessage,
+      };
+    } catch {
+      return {
+        ok: false,
+        error:
+          "Unable to check this message right now. Please check that the server is running and try again.",
+      };
+    }
+  };
+
+  const decideChangeRequestItem = (
+    projectId: string,
+    item: ChangeRequestCandidateItem,
+    decision: ChangeRequestDecision,
+    customChecklistTitle?: string
+  ) => {
+    const now = new Date().toISOString();
+    setHistory((prev) =>
+      prev.map((entry) => {
+        if (entry.id !== projectId) return entry;
+        const { nextBrief } = applyChangeRequestDecision({
+          prevBrief: entry.brief,
+          item,
+          decision,
+          customChecklistTitle,
+          nowIso: now,
+        });
+        return {
+          ...entry,
+          updatedAt: now,
+          brief: nextBrief,
+        };
+      })
+    );
+  };
+
   const deleteProject = (projectId: string) => {
     setHistory((prev) => prev.filter((item) => item.id !== projectId));
     removeClarificationSnapshotForProject(projectId);
@@ -808,6 +949,10 @@ export function BriefSessionProvider({ children }: { children: ReactNode }) {
         updateProjectBrief,
         importClarificationReply,
         decidePendingClarificationAnswer,
+        lockScope,
+        unlockScope,
+        checkChangeRequest,
+        decideChangeRequestItem,
         deleteProject,
         clearHistory,
       }}

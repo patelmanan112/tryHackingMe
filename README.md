@@ -129,7 +129,8 @@ Every brief is labelled *Draft · manual review required*, and edits by the team
 ### Client handoff
 - Clarification link where the client answers questions and leaves a rating
 - Replies queue into a **Pending Review** checklist with suggestion hints (`Confirm`, `Exclude`, `Keep open`) so nothing is confirmed or excluded automatically without human review
-- Export to `.docx`, `.pdf`, `.md` or clipboard, including shareable client notes (pending answers are excluded until reviewed)
+- **Scope Lock & Change Request Check** screens incoming messages against locked deliverables and exclusions (`IN_SCOPE`, `CONFLICT`, `NEW_REQUEST`, `NEEDS_REVIEW`), provides fixed draft replies with `[price]`/`[time]` placeholders, and logs every accepted, declined, or parked request
+- Export to `.docx`, `.pdf`, `.md` or clipboard, including shareable client notes and Change requests log
 
 ---
 
@@ -155,7 +156,7 @@ flowchart TD
 ## Testing and benchmark
 
 ```bash
-npm test            # 68 tests in 9 files
+npm test            # 73 tests in 10 files
 npm run typecheck
 npm run benchmark   # regenerates docs/BENCHMARK_SCORECARD.md
 ```

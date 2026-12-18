@@ -237,6 +237,8 @@ export function appendFollowUpToEntry(params: {
   nextBrief.milestones = prevBrief.milestones;
   nextBrief.exclusions = prevBrief.exclusions;
   nextBrief.answeredQuestions = prevBrief.answeredQuestions;
+  nextBrief.lockedScope = prevBrief.lockedScope;
+  nextBrief.changeRequests = prevBrief.changeRequests;
 
   // 2. Preserve client-confirmed (user-origin) findings across re-analysis without relying on IDs
   const promotedFindingIds = new Set<string>();

@@ -8,6 +8,7 @@ import type {
   UpcomingQuestion,
 } from "../../../shared/schema.js";
 import { BriefEditor } from "../components/BriefEditor.js";
+import { ChangeRequestPanel } from "../components/ChangeRequestPanel.js";
 import { ContradictionsPanel } from "../components/ContradictionsPanel.js";
 import { HighlightableRequest } from "../components/HighlightableRequest.js";
 import { ProjectThreadPanel } from "../components/ProjectThreadPanel.js";
@@ -18,6 +19,10 @@ import {
   encodeClarificationReplyBlock,
   parseClarificationReplyInput,
 } from "../utils/clarificationLink.js";
+import {
+  formatChangeRequestCounter,
+  type ChangeRequestCandidateItem,
+} from "../utils/changeRequestCheck.js";
 
 export function ProjectBriefPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -27,15 +32,25 @@ export function ProjectBriefPage() {
     history,
     currentUser,
     provider,
+    strategy,
     isLoading,
     errorMessage,
     setActiveProjectId,
     updateProjectBrief,
     importClarificationReply,
     decidePendingClarificationAnswer,
+    lockScope,
+    unlockScope,
+    checkChangeRequest,
+    decideChangeRequestItem,
     addFollowUpMessage,
   } = useBriefSession();
   const [copiedReplyToken, setCopiedReplyToken] = useState(false);
+  const [isCheckingChangeRequest, setIsCheckingChangeRequest] = useState(false);
+  const [changeRequestError, setChangeRequestError] = useState<string | null>(null);
+  const [changeRequestStatus, setChangeRequestStatus] = useState<string | null>(null);
+  const [pendingChangeCandidatesByProject, setPendingChangeCandidatesByProject] =
+    useState<Record<string, ChangeRequestCandidateItem[]>>({});
 
   const entry = useMemo(
     () => history.find((item) => item.id === projectId) ?? null,
@@ -168,6 +183,37 @@ export function ProjectBriefPage() {
   const pendingReviewCount = (brief.pendingAnswerReviews ?? []).filter(
     (item) => item.status === "pending"
   ).length;
+  const pendingChangeCandidates =
+    pendingChangeCandidatesByProject[entry.id] ?? [];
+
+  const handleCheckChangeRequest = async (newMessage: string) => {
+    setChangeRequestError(null);
+    setChangeRequestStatus(null);
+    setIsCheckingChangeRequest(true);
+    try {
+      const res = await checkChangeRequest(entry.id, newMessage);
+      if (!res.ok) {
+        setChangeRequestError(res.error);
+        return;
+      }
+      if (res.isDuplicateMessage) {
+        setChangeRequestStatus(
+          "This message has already been checked against the locked scope."
+        );
+        return;
+      }
+      if (res.items.length === 0) {
+        setChangeRequestStatus("No scope-related request found");
+        return;
+      }
+      setPendingChangeCandidatesByProject((prev) => ({
+        ...prev,
+        [entry.id]: res.items,
+      }));
+    } finally {
+      setIsCheckingChangeRequest(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -177,6 +223,17 @@ export function ProjectBriefPage() {
         questionCount={brief.questions.length}
         pendingReviewCount={pendingReviewCount}
       />
+
+      {brief.lockedScope && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#166534]/20 bg-[#F0FDF4]/80 px-4 py-2 text-[12px] text-[#166534]">
+          <span className="font-medium">
+            Scope locked on {brief.lockedScope.lockedAt.slice(0, 10)}
+          </span>
+          <span className="font-mono text-[11px]">
+            {formatChangeRequestCounter(brief.changeRequests)}
+          </span>
+        </div>
+      )}
 
       {warnings.length > 0 && (
         <div
@@ -241,6 +298,40 @@ export function ProjectBriefPage() {
                 confirmedWording
               )
             }
+          />
+
+          <ChangeRequestPanel
+            brief={brief}
+            provider={entry.provider ?? provider}
+            strategy={strategy}
+            isChecking={isCheckingChangeRequest}
+            pendingCandidates={pendingChangeCandidates}
+            statusMessage={changeRequestStatus}
+            errorMessage={changeRequestError}
+            onLockScope={() => {
+              setChangeRequestError(null);
+              setChangeRequestStatus(null);
+              lockScope(entry.id);
+            }}
+            onUnlockScope={() => {
+              setChangeRequestError(null);
+              setChangeRequestStatus(null);
+              setPendingChangeCandidatesByProject((prev) => ({
+                ...prev,
+                [entry.id]: [],
+              }));
+              unlockScope(entry.id);
+            }}
+            onCheckMessage={handleCheckChangeRequest}
+            onDecideCandidate={(item, decision, customTitle) => {
+              decideChangeRequestItem(entry.id, item, decision, customTitle);
+              setPendingChangeCandidatesByProject((prev) => ({
+                ...prev,
+                [entry.id]: (prev[entry.id] ?? []).filter(
+                  (c) => c.id !== item.id
+                ),
+              }));
+            }}
           />
 
           <section className="paper-panel flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3.5">
