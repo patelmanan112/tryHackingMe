@@ -7,7 +7,7 @@
 An evidence-backed scope studio for freelancers and small teams.
 Paste a client message or record a discovery call, and get a draft brief where every confirmed requirement is tied to the client's own words.
 
-**[Live demo](https://code-cracker.vercel.app/)** · **[Project report](docs/REPORT.md)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)**
+**[Live demo](https://code-cracker.vercel.app/)** · **[Final report PDF](https://drive.google.com/file/d/1vh4zyGNIJ1zjk8SZqdpboQf8u39CnwiB/view?usp=sharing)** · **[Project report](docs/REPORT.md)** · **[Benchmark scorecard](docs/BENCHMARK_SCORECARD.md)**
 
 > Interactive 60–90s judge walkthrough: click **Demo account** on the live site to load a sample project, inspect quotes, queue client replies for human review, test Scope Lock + Change Request Check, and export Word/PDF. *(Optional: add a hosted 60–90s demo video/GIF URL here before final submission.)*
 
@@ -18,6 +18,7 @@ Built by **Team Code Crackers** for the **TryHackingMe Hackathon**
 </div>
 
 ## Documentation
+- [Final report PDF (Google Drive)](https://drive.google.com/file/d/1vh4zyGNIJ1zjk8SZqdpboQf8u39CnwiB/view?usp=sharing)
 - [Project report](docs/REPORT.md) (plus [detailed Round 3 report](docs/ROUND3_REPORT.md))
 - [Privacy, security, accessibility and responsible design](docs/RESPONSIBLE_DESIGN.md)
 - [Testing evidence and changes](docs/TESTING_AND_CHANGES.md)
